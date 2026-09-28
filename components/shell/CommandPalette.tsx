@@ -346,7 +346,7 @@ export function CommandPalette({ onNavigate }: CommandPaletteProps) {
                         <div>
                           <p className="font-semibold text-xs">{p.name}</p>
                           <p className="text-[10px] text-[#9AAAB6]">
-                            {p.location} &middot; {p.type} &middot; {p.totalUnits} Units
+                            {p.location} &middot; {p.type} &middot; {units.filter((u) => u.propertyId === p.id).length || p.totalUnits} Units
                           </p>
                         </div>
                       </div>

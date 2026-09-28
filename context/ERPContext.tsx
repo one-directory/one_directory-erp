@@ -258,28 +258,26 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         if (resProp.ok) {
           const json = await resProp.json();
           if (json.success && Array.isArray(json.data) && isMounted) {
-            const dbProps: Property[] = json.data.map((p: any) => ({
-              id: p.id,
-              name: p.name,
-              type: p.type,
-              location: p.location,
-              contact: p.contact,
-              totalUnits: p.totalUnits,
-              occupancyRate: p.occupancyRate || 0,
-              todayArrivals: p.todayArrivals || 0,
-              todayDepartures: p.todayDepartures || 0,
-              revenueThisMonth: p.revenueThisMonth || 0,
-              status: p.status,
-              ownerName: p.ownerName,
-              ownerEmail: p.ownerEmail,
-              ownerPhone: p.ownerPhone,
-              description: p.description || '',
-              amenities: p.amenities || [],
-            }));
-            setProperties(dbProps);
-
             const dbUnits: Unit[] = [];
+            const dbUnitTypes: UnitType[] = [];
+
             json.data.forEach((p: any) => {
+              if (Array.isArray(p.unitTypes)) {
+                p.unitTypes.forEach((ut: any) => {
+                  dbUnitTypes.push({
+                    id: ut.id,
+                    propertyId: ut.propertyId,
+                    propertyName: ut.propertyName || p.name,
+                    name: ut.name,
+                    capacity: ut.capacity || 2,
+                    bedConfiguration: ut.bedConfiguration || '1 King / Queen Bed',
+                    baseRate: ut.baseRate || 3500,
+                    numberOfUnits: ut.numberOfUnits || 1,
+                    amenities: ut.amenities || [],
+                    status: ut.status || 'Active',
+                  });
+                });
+              }
               if (Array.isArray(p.units)) {
                 p.units.forEach((u: any) => {
                   dbUnits.push({
@@ -299,6 +297,30 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
                 });
               }
             });
+
+            const dbProps: Property[] = json.data.map((p: any) => {
+              const actualUnits = Array.isArray(p.units) ? p.units.length : (p._count?.units ?? p.totalUnits ?? 0);
+              return {
+                id: p.id,
+                name: p.name,
+                type: p.type,
+                location: p.location,
+                contact: p.contact,
+                totalUnits: actualUnits,
+                occupancyRate: p.occupancyRate || 0,
+                todayArrivals: p.todayArrivals || 0,
+                todayDepartures: p.todayDepartures || 0,
+                revenueThisMonth: p.revenueThisMonth || 0,
+                status: p.status,
+                ownerName: p.ownerName,
+                ownerEmail: p.ownerEmail,
+                ownerPhone: p.ownerPhone,
+                description: p.description || '',
+                amenities: p.amenities || [],
+              };
+            });
+            setProperties(dbProps);
+            if (dbUnitTypes.length > 0) setUnitTypes(dbUnitTypes);
             if (dbUnits.length > 0) setUnits(dbUnits);
           }
         }
@@ -2239,13 +2261,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   // ── Property & Unit Backend-Integrated CRUD ─────────────────────────────────
   const addProperty = (data: Partial<Property>) => {
     const tempId = `prop-${Date.now()}`;
+    const initialCount = Math.max(0, Number(data.totalUnits) || 0);
+    const tempUnitTypeId = `ut-${Date.now()}`;
+
     const newProperty: Property = {
       id: tempId,
       name: data.name || 'New Property',
       type: data.type || 'Hotel',
       location: data.location || 'India',
       contact: data.contact || '',
-      totalUnits: data.totalUnits ?? 0,
+      totalUnits: initialCount,
       occupancyRate: 0,
       todayArrivals: 0,
       todayDepartures: 0,
@@ -2257,9 +2282,40 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       description: data.description || '',
       amenities: data.amenities || [],
     };
+
+    const newUnitType: UnitType = {
+      id: tempUnitTypeId,
+      propertyId: tempId,
+      propertyName: newProperty.name,
+      name: 'Standard Room',
+      capacity: 2,
+      bedConfiguration: '1 King / Queen Bed',
+      baseRate: 3500,
+      numberOfUnits: initialCount || 1,
+      amenities: ['WiFi', 'Air Conditioning', 'En-suite Bathroom'],
+      status: 'Active',
+    };
+
+    const initialUnits: Unit[] = Array.from({ length: initialCount }, (_, i) => ({
+      id: `unit-${Date.now()}-${i + 1}`,
+      propertyId: tempId,
+      propertyName: newProperty.name,
+      unitTypeId: tempUnitTypeId,
+      unitTypeName: 'Standard Room',
+      number: `${101 + i}`,
+      name: `Standard Room ${101 + i}`,
+      floor: i < 4 ? 'Ground Floor' : '1st Floor',
+      status: 'Available',
+    }));
+
     setProperties((prev) => [newProperty, ...prev]);
-    addAuditLog('CREATE', 'Properties', newProperty.id, `New property "${newProperty.name}" added at ${newProperty.location}.`);
-    showToast('Property Added', `"${newProperty.name}" has been added to your portfolio.`, 'success');
+    setUnitTypes((prev) => [...prev, newUnitType]);
+    if (initialUnits.length > 0) {
+      setUnits((prev) => [...prev, ...initialUnits]);
+    }
+
+    addAuditLog('CREATE', 'Properties', newProperty.id, `New property "${newProperty.name}" added at ${newProperty.location} with ${initialCount} units.`);
+    showToast('Property Added', `"${newProperty.name}" with ${initialCount} units has been added to your portfolio.`, 'success');
 
     // Asynchronously persist to backend PostgreSQL
     fetch('/api/properties', {
@@ -2270,7 +2326,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         type: newProperty.type,
         location: newProperty.location,
         contact: newProperty.contact,
-        totalUnits: newProperty.totalUnits,
+        totalUnits: initialCount,
         ownerName: newProperty.ownerName,
         ownerEmail: newProperty.ownerEmail,
         ownerPhone: newProperty.ownerPhone,
@@ -2282,10 +2338,62 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       .then((res) => res.json())
       .then((json) => {
         if (json.success && json.data?.id) {
-          // Update temp ID with database-persisted cuid
+          const persistedProp = json.data;
+          const realPropId = persistedProp.id;
+
+          // Update temp property with real database record
           setProperties((prev) =>
-            prev.map((p) => (p.id === tempId ? { ...p, id: json.data.id } : p))
+            prev.map((p) =>
+              p.id === tempId
+                ? {
+                    ...p,
+                    id: realPropId,
+                    totalUnits: Array.isArray(persistedProp.units)
+                      ? persistedProp.units.length
+                      : (persistedProp._count?.units ?? p.totalUnits),
+                  }
+                : p
+            )
           );
+
+          // Update unitTypes
+          if (Array.isArray(persistedProp.unitTypes) && persistedProp.unitTypes.length > 0) {
+            const realUnitType = persistedProp.unitTypes[0];
+            setUnitTypes((prev) =>
+              prev.map((ut) =>
+                ut.propertyId === tempId
+                  ? { ...ut, id: realUnitType.id, propertyId: realPropId }
+                  : ut
+              )
+            );
+          }
+
+          // Update units
+          if (Array.isArray(persistedProp.units) && persistedProp.units.length > 0) {
+            setUnits((prev) => {
+              const otherUnits = prev.filter((u) => u.propertyId !== tempId);
+              const mappedDbUnits: Unit[] = persistedProp.units.map((u: any) => ({
+                id: u.id,
+                propertyId: realPropId,
+                propertyName: u.propertyName || persistedProp.name,
+                unitTypeId: u.unitTypeId || '',
+                unitTypeName: u.unitTypeName || 'Standard Room',
+                number: u.number,
+                name: u.name,
+                floor: u.floor || 'Ground Floor',
+                status: u.status,
+                currentReservationId: u.currentReservationId ?? undefined,
+                currentGuestName: u.currentGuestName ?? undefined,
+                currentCheckOut: u.currentCheckOut ?? undefined,
+              }));
+              return [...otherUnits, ...mappedDbUnits];
+            });
+          } else {
+            // Update propertyId in case no units returned from DB
+            setUnits((prev) =>
+              prev.map((u) => (u.propertyId === tempId ? { ...u, propertyId: realPropId } : u))
+            );
+          }
         }
       })
       .catch((err) => {
@@ -2297,6 +2405,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const target = properties.find((p) => p.id === propertyId);
     if (!target) return;
     setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+    setUnits((prev) => prev.filter((u) => u.propertyId !== propertyId));
+    setUnitTypes((prev) => prev.filter((ut) => ut.propertyId !== propertyId));
     addAuditLog('DELETE', 'Properties', propertyId, `Property "${target.name}" removed from portfolio.`);
     showToast('Property Removed', `"${target.name}" has been removed.`, 'warning');
 
@@ -2321,10 +2431,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       floor: data.floor || 'Ground Floor',
       status: (data.status as UnitStatus) || 'Available',
     };
-    setUnits((prev) => [...prev, newUnit]);
-    setProperties((prev) =>
-      prev.map((p) => (p.id === data.propertyId ? { ...p, totalUnits: (p.totalUnits || 0) + 1 } : p))
-    );
+
+    setUnits((prev) => {
+      const nextUnits = [...prev, newUnit];
+      const propUnitsCount = nextUnits.filter((u) => u.propertyId === data.propertyId).length;
+      setProperties((propPrev) =>
+        propPrev.map((p) => (p.id === data.propertyId ? { ...p, totalUnits: propUnitsCount } : p))
+      );
+      return nextUnits;
+    });
+
     addAuditLog('CREATE', 'Units', newUnit.id, `Unit "${newUnit.number}" added to ${newUnit.propertyName}.`);
     showToast('Unit Added', `Unit ${newUnit.number} added successfully.`, 'success');
 
@@ -2362,10 +2478,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const removeUnit = (unitId: string) => {
     const target = units.find((u) => u.id === unitId);
     if (!target) return;
-    setUnits((prev) => prev.filter((u) => u.id !== unitId));
-    setProperties((prev) =>
-      prev.map((p) => (p.id === target.propertyId ? { ...p, totalUnits: Math.max(0, (p.totalUnits || 1) - 1) } : p))
-    );
+
+    setUnits((prev) => {
+      const nextUnits = prev.filter((u) => u.id !== unitId);
+      const propUnitsCount = nextUnits.filter((u) => u.propertyId === target.propertyId).length;
+      setProperties((propPrev) =>
+        propPrev.map((p) => (p.id === target.propertyId ? { ...p, totalUnits: propUnitsCount } : p))
+      );
+      return nextUnits;
+    });
+
     addAuditLog('DELETE', 'Units', unitId, `Unit "${target.number}" removed from ${target.propertyName}.`);
     showToast('Unit Removed', `Unit ${target.number} has been removed.`, 'warning');
 

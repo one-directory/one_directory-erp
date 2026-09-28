@@ -89,7 +89,7 @@ export function LeadsPipelineView() {
             icon={<Plus className="w-4 h-4" />}
             onClick={() => openGlobalModal('new-lead')}
           >
-            + New Lead
+            New Lead
           </Button>
         </div>
       </div>

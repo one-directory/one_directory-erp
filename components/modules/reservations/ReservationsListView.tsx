@@ -63,7 +63,7 @@ export function ReservationsListView() {
           icon={<Plus className="w-4 h-4" />}
           onClick={() => openGlobalModal('new-reservation')}
         >
-          + New Reservation
+          New Reservation
         </Button>
       </div>
 

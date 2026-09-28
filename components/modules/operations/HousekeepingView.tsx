@@ -53,7 +53,7 @@ export function HousekeepingView() {
           icon={<Plus className="w-4 h-4" />}
           onClick={() => openGlobalModal('housekeeping-task')}
         >
-          + Schedule Task
+          Schedule Task
         </Button>
       </div>
 

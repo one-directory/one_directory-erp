@@ -21,7 +21,7 @@ interface PropertiesListViewProps {
 }
 
 export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps) {
-  const { properties, removeProperty } = useERP();
+  const { properties, units, removeProperty } = useERP();
   const { user } = useAuth();
   const canManage = canPerformAction(user?.role, 'manage_properties');
 
@@ -127,22 +127,31 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
                 <p className="text-xs text-[#6B7A87] mt-3 line-clamp-2">{p.description}</p>
 
                 {/* Stats Bar */}
-                <div className="grid grid-cols-3 gap-2 mt-4 p-2.5 bg-[#FAF9F7] border border-[#E2DDD6] text-center">
-                  <div>
-                    <p className="text-[10px] text-[#6B7A87] uppercase font-semibold">Units</p>
-                    <p className="text-sm font-bold text-[#1E2A32]">{p.totalUnits}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-[#6B7A87] uppercase font-semibold">Occupancy</p>
-                    <p className="text-sm font-bold text-[#2E6E8E]">{p.occupancyRate}%</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-[#6B7A87] uppercase font-semibold">MTD Rev</p>
-                    <p className="text-sm font-bold text-[#1E2A32] font-tabular">
-                      ₹{(p.revenueThisMonth / 1000).toFixed(0)}k
-                    </p>
-                  </div>
-                </div>
+                {(() => {
+                  const propUnits = units.filter((u) => u.propertyId === p.id);
+                  const totalUnitsCount = propUnits.length > 0 ? propUnits.length : (p.totalUnits || 0);
+                  const occupiedCount = propUnits.filter((u) => u.status === 'Occupied').length;
+                  const currentOccRate = totalUnitsCount > 0 ? Math.round((occupiedCount / totalUnitsCount) * 100) : p.occupancyRate;
+
+                  return (
+                    <div className="grid grid-cols-3 gap-2 mt-4 p-2.5 bg-[#FAF9F7] border border-[#E2DDD6] text-center">
+                      <div>
+                        <p className="text-[10px] text-[#6B7A87] uppercase font-semibold">Units</p>
+                        <p className="text-sm font-bold text-[#1E2A32]">{totalUnitsCount}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-[#6B7A87] uppercase font-semibold">Occupancy</p>
+                        <p className="text-sm font-bold text-[#2E6E8E]">{currentOccRate}%</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-[#6B7A87] uppercase font-semibold">MTD Rev</p>
+                        <p className="text-sm font-bold text-[#1E2A32] font-tabular">
+                          ₹{(p.revenueThisMonth / 1000).toFixed(0)}k
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Footer */}

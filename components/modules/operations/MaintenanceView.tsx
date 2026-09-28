@@ -45,7 +45,7 @@ export function MaintenanceView() {
           icon={<Plus className="w-4 h-4" />}
           onClick={() => openGlobalModal('maintenance-ticket')}
         >
-          + Log Maintenance Ticket
+          Log Maintenance Ticket
         </Button>
       </div>
 

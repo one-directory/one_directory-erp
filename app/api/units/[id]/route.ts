@@ -92,13 +92,18 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     await prisma.unit.delete({ where: { id } });
 
-    // Decrement property totalUnits
+    // Recalculate and sync property totalUnits count to match actual units in DB
+    const actualUnitCount = await prisma.unit.count({ where: { propertyId: unit.propertyId } });
     await prisma.property.update({
       where: { id: unit.propertyId },
-      data: { totalUnits: { decrement: 1 } },
+      data: { totalUnits: actualUnitCount },
     });
 
-    return NextResponse.json({ success: true, message: 'Unit deleted successfully' });
+    return NextResponse.json({
+      success: true,
+      message: 'Unit deleted successfully',
+      totalUnits: actualUnitCount,
+    });
   } catch (error: any) {
     console.error('Error deleting unit:', error);
     return NextResponse.json(

@@ -38,13 +38,17 @@ export type NavigationModule =
   | 'dashboard'
   | 'reservations'
   | 'calendar'
+  | 'guests'
   | 'follow-ups'
+  | 'leads'
   | 'quotations'
   | 'communications'
   | 'properties'
+  | 'unit-types'
   | 'units'
   | 'housekeeping'
   | 'maintenance'
+  | 'staff-tasks'
   | 'finance'
   | 'payments'
   | 'invoices'
@@ -53,6 +57,7 @@ export type NavigationModule =
   | 'channels'
   | 'reviews'
   | 'reports'
+  | 'audit'
   | 'settings';
 
 interface SidebarProps {
@@ -68,7 +73,7 @@ export function Sidebar({
   isOpenMobile = false,
   onCloseMobile,
 }: SidebarProps) {
-  const { followUps, housekeepingTasks, maintenanceTickets, openGlobalModal } = useERP();
+  const { properties, followUps, housekeepingTasks, maintenanceTickets, openGlobalModal } = useERP();
   const { user } = useAuth();
   const role = user?.role;
 
@@ -97,21 +102,21 @@ export function Sidebar({
 
   // Top-level nav item — icon + label, active has left rule + lighter bg
   const navItemClass = (isActive: boolean) =>
-    `flex items-center justify-between w-full px-3 py-2 text-[12px] font-medium transition-colors duration-100 cursor-pointer select-none ${isActive
-      ? 'bg-[#233040] text-[#E8EFF4] border-l-2 border-[#2E6E8E] pl-[10px]'
-      : 'text-[#8AA0B0] hover:text-[#C8D8E4] hover:bg-[#1E303D] border-l-2 border-transparent pl-[10px]'
+    `flex items-center justify-between w-full px-3 py-2 text-[15px] font-medium transition-colors duration-100 cursor-pointer select-none ${isActive
+      ? 'bg-[#262626] text-[#FFFFFF] border-l-2 border-[#2E6E8E] pl-[10px]'
+      : 'text-[#A1A1A1] hover:text-[#FFFFFF] hover:bg-[#1F1F1F] border-l-2 border-transparent pl-[10px]'
     }`;
 
   // Sub-nav items — slightly smaller, more indent
   const subNavItemClass = (isActive: boolean) =>
-    `flex items-center justify-between w-full pl-8 pr-3 py-[5px] text-[11px] font-medium transition-colors duration-100 cursor-pointer select-none ${isActive
-      ? 'text-[#D4E4EF] bg-[#1E303D]'
-      : 'text-[#617A8A] hover:text-[#A0BCC8] hover:bg-[#1A2C39]'
+    `flex items-center justify-between w-full pl-8 pr-3 py-[5px] text-[15px] font-medium transition-colors duration-100 cursor-pointer select-none ${isActive
+      ? 'text-[#FFFFFF] bg-[#262626]'
+      : 'text-[#737373] hover:text-[#A1A1A1] hover:bg-[#1F1F1F]'
     }`;
 
   // Section header — letterpress labels, all-caps, tracked
   const groupHeaderClass =
-    'flex items-center justify-between w-full px-3 py-1.5 text-[9px] font-semibold tracking-[0.12em] uppercase text-[#4A6070] hover:text-[#6A8090] transition-colors duration-100 cursor-pointer';
+    'flex items-center justify-between w-full px-3 py-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase text-[#737373] hover:text-[#A1A1A1] transition-colors duration-100 cursor-pointer';
 
   // Badge for counts in sidebar
   const countBadge = (count: number, variant: 'alert' | 'warn') =>
@@ -127,19 +132,19 @@ export function Sidebar({
     ) : null;
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#1C2B35] text-[#8AA0B0] w-56 border-r border-[#28394A] select-none">
+    <div className="flex flex-col h-full bg-[#111111] text-[#A1A1A1] w-56 border-r border-[#262626] select-none">
       {/* Brand Header */}
-      <div className="px-4 py-4 border-b border-[#28394A]">
+      <div className="px-4 py-4 border-b border-[#262626]">
         <div className="flex items-center gap-3">
           {/* Monogram — no rounded box, just typography */}
           <div className="w-7 h-7 flex items-center justify-center shrink-0">
             <span className="text-[#2E6E8E] font-bold text-sm tracking-widest leading-none">OD</span>
           </div>
           <div>
-            <h1 className="font-bold text-[12px] tracking-[0.08em] uppercase text-[#C8D8E4]">
+            <h1 className="font-bold text-[14px] tracking-[0.08em] uppercase text-[#FFFFFF]">
               One Directory
             </h1>
-            <span className="text-[9px] text-[#4A6070] uppercase tracking-[0.12em] font-medium">
+            <span className="text-[11px] text-[#737373] uppercase tracking-[0.12em] font-medium">
               Hospitality ERP
             </span>
           </div>
@@ -161,7 +166,7 @@ export function Sidebar({
         </button>
 
         {/* ── RESERVATIONS ── */}
-        {(allowed('calendar') || allowed('reservations')) && (
+        {(allowed('calendar') || allowed('reservations') || allowed('guests')) && (
           <div className="pt-3">
             <button onClick={() => toggleGroup('reservations')} className={groupHeaderClass}>
               <span>Reservations</span>
@@ -174,12 +179,17 @@ export function Sidebar({
                 {allowed('calendar') && (
                   <button onClick={() => handleNav('calendar')} className={subNavItemClass(currentModule === 'calendar')}>
                     <span>Calendar Matrix</span>
-                    <span className="text-[8px] text-[#4A6070] font-medium uppercase tracking-wider">Gantt</span>
+                    <span className="text-[10px] text-[#737373] font-medium uppercase tracking-wider">Gantt</span>
                   </button>
                 )}
                 {allowed('reservations') && (
                   <button onClick={() => handleNav('reservations')} className={subNavItemClass(currentModule === 'reservations')}>
                     <span>All Bookings</span>
+                  </button>
+                )}
+                {allowed('guests') && (
+                  <button onClick={() => handleNav('guests')} className={subNavItemClass(currentModule === 'guests')}>
+                    <span>Guests</span>
                   </button>
                 )}
               </div>
@@ -188,7 +198,7 @@ export function Sidebar({
         )}
 
         {/* ── CRM ── */}
-        {(allowed('follow-ups') || allowed('quotations') || allowed('communications')) && (
+        {(allowed('follow-ups') || allowed('leads') || allowed('quotations') || allowed('communications')) && (
           <div className="pt-3">
             <button onClick={() => toggleGroup('crm')} className={groupHeaderClass}>
               <span>CRM &amp; Follow-ups</span>
@@ -198,6 +208,11 @@ export function Sidebar({
             </button>
             {expandedGroups.crm && (
               <div className="mt-0.5">
+                {allowed('leads') && (
+                  <button onClick={() => handleNav('leads')} className={subNavItemClass(currentModule === 'leads')}>
+                    <span>Leads Pipeline</span>
+                  </button>
+                )}
                 {allowed('follow-ups') && (
                   <button onClick={() => handleNav('follow-ups')} className={subNavItemClass(currentModule === 'follow-ups')}>
                     <span>Follow-up Center</span>
@@ -220,7 +235,7 @@ export function Sidebar({
         )}
 
         {/* ── PROPERTIES ── */}
-        {(allowed('properties') || allowed('units')) && (
+        {(allowed('properties') || allowed('unit-types') || allowed('units')) && (
           <div className="pt-3">
             <button onClick={() => toggleGroup('properties')} className={groupHeaderClass}>
               <span>Properties</span>
@@ -232,7 +247,12 @@ export function Sidebar({
               <div className="mt-0.5">
                 {allowed('properties') && (
                   <button onClick={() => handleNav('properties')} className={subNavItemClass(currentModule === 'properties')}>
-                    <span>Properties (7)</span>
+                    <span>Properties ({properties.length})</span>
+                  </button>
+                )}
+                {allowed('unit-types') && (
+                  <button onClick={() => handleNav('unit-types')} className={subNavItemClass(currentModule === 'unit-types')}>
+                    <span>Unit Types</span>
                   </button>
                 )}
                 {allowed('units') && (
@@ -246,7 +266,7 @@ export function Sidebar({
         )}
 
         {/* ── OPERATIONS ── */}
-        {(allowed('housekeeping') || allowed('maintenance')) && (
+        {(allowed('housekeeping') || allowed('maintenance') || allowed('staff-tasks')) && (
           <div className="pt-3">
             <button onClick={() => toggleGroup('operations')} className={groupHeaderClass}>
               <span>Operations</span>
@@ -266,6 +286,11 @@ export function Sidebar({
                   <button onClick={() => handleNav('maintenance')} className={subNavItemClass(currentModule === 'maintenance')}>
                     <span>Maintenance</span>
                     {countBadge(openMtCount, 'alert')}
+                  </button>
+                )}
+                {allowed('staff-tasks') && (
+                  <button onClick={() => handleNav('staff-tasks')} className={subNavItemClass(currentModule === 'staff-tasks')}>
+                    <span>Staff Tasks</span>
                   </button>
                 )}
               </div>
@@ -310,7 +335,7 @@ export function Sidebar({
         )}
 
         {/* Hairline separator */}
-        <div className="mx-3 my-3 border-t border-[#28394A]" />
+        <div className="mx-3 my-3 border-t border-[#262626]" />
 
         {/* Channel Manager */}
         {allowed('channels') && (
@@ -319,7 +344,7 @@ export function Sidebar({
               <Globe2 className="w-3.5 h-3.5 shrink-0 opacity-70" />
               <span>Channel Manager</span>
             </div>
-            <span className="text-[8px] font-bold tracking-widest uppercase text-[#4A6070]">OTA</span>
+            <span className="text-[10px] font-bold tracking-widest uppercase text-[#737373]">OTA</span>
           </button>
         )}
 
@@ -343,6 +368,16 @@ export function Sidebar({
           </button>
         )}
 
+        {/* Audit Trail */}
+        {allowed('audit') && (
+          <button onClick={() => handleNav('audit')} className={navItemClass(currentModule === 'audit')}>
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0 opacity-70" />
+              <span>Audit Trail</span>
+            </div>
+          </button>
+        )}
+
         {/* Settings */}
         {allowed('settings') && (
           <button onClick={() => handleNav('settings')} className={navItemClass(currentModule === 'settings')}>
@@ -355,17 +390,17 @@ export function Sidebar({
       </div>
 
       {/* User Footer — minimal, no avatar box */}
-      <div className="px-4 py-3 border-t border-[#28394A]">
+      <div className="px-4 py-3 border-t border-[#262626]">
         <div className="flex items-center gap-2.5">
           {/* Initials — just text, no box */}
-          <span className="text-[11px] font-bold text-[#4A6070] shrink-0 w-6 text-center">
+          <span className="text-[13px] font-bold text-[#737373] shrink-0 w-6 text-center">
             {user?.name?.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'U'}
           </span>
-          <div className="min-w-0 border-l border-[#28394A] pl-2.5">
-            <p className="text-[11px] font-semibold text-[#A0BCC8] truncate leading-tight">
+          <div className="min-w-0 border-l border-[#262626] pl-2.5">
+            <p className="text-[13px] font-semibold text-[#FFFFFF] truncate leading-tight">
               {user?.name || 'User'}
             </p>
-            <p className="text-[9px] text-[#4A6070] truncate uppercase tracking-wider font-medium">
+            <p className="text-[11px] text-[#737373] truncate uppercase tracking-wider font-medium">
               {role ? (ROLE_INFO_MAP[role]?.label ?? role) : ''}
             </p>
           </div>
@@ -383,7 +418,7 @@ export function Sidebar({
       {isOpenMobile && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
-            className="fixed inset-0 bg-[#1E2A32]/50 transition-opacity"
+            className="fixed inset-0 bg-[#111111]/50 transition-opacity"
             onClick={onCloseMobile}
           />
           <div className="relative z-10 w-56 h-full shadow-xl">{sidebarContent}</div>

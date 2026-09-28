@@ -36,7 +36,7 @@ export function QuotationsView() {
           icon={<Plus className="w-4 h-4" />}
           onClick={() => openGlobalModal('new-quotation')}
         >
-          + Generate Quotation
+          Generate Quotation
         </Button>
       </div>
 

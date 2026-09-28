@@ -61,7 +61,10 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
   const propMaintenance = maintenanceTickets.filter((mt) => mt.propertyId === property.id);
   const propReviews = reviews.filter((rev) => rev.propertyId === property.id);
 
+  const totalUnitsCount = propUnits.length > 0 ? propUnits.length : (property.totalUnits || 0);
   const availableUnitsCount = propUnits.filter((u) => u.status === 'Available').length;
+  const occupiedUnitsCount = propUnits.filter((u) => u.status === 'Occupied').length;
+  const currentOccupancyRate = totalUnitsCount > 0 ? Math.round((occupiedUnitsCount / totalUnitsCount) * 100) : property.occupancyRate;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -105,7 +108,7 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-100 text-center">
           <div className="p-2 bg-slate-50 rounded-xl">
             <p className="text-[10px] text-slate-400 font-semibold uppercase">Occupancy</p>
-            <p className="text-lg font-bold text-teal-700 mt-0.5">{property.occupancyRate}%</p>
+            <p className="text-lg font-bold text-teal-700 mt-0.5">{currentOccupancyRate}%</p>
           </div>
           <div className="p-2 bg-slate-50 rounded-xl">
             <p className="text-[10px] text-slate-400 font-semibold uppercase">Today Arrivals</p>
@@ -118,7 +121,7 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
           <div className="p-2 bg-slate-50 rounded-xl">
             <p className="text-[10px] text-slate-400 font-semibold uppercase">Available Units</p>
             <p className="text-lg font-bold text-emerald-700 mt-0.5">
-              {availableUnitsCount} / {property.totalUnits}
+              {availableUnitsCount} / {totalUnitsCount}
             </p>
           </div>
           <div className="p-2 bg-slate-50 rounded-xl">

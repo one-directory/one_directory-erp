@@ -35,10 +35,15 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    const mappedProperties = properties.map((p) => ({
+      ...p,
+      totalUnits: p._count.units,
+    }));
+
     return NextResponse.json({
       success: true,
-      count: properties.length,
-      data: properties,
+      count: mappedProperties.length,
+      data: mappedProperties,
     });
   } catch (error: any) {
     console.error('Error fetching properties:', error);
@@ -85,6 +90,7 @@ export async function POST(request: NextRequest) {
     const prismaType = toPrismaPropertyType(type);
     const prismaStatus = toPrismaPropertyStatus(status);
     const parsedTotalUnits = totalUnits ? parseInt(String(totalUnits), 10) : 0;
+    const initialUnitsCount = isNaN(parsedTotalUnits) ? 0 : Math.max(0, parsedTotalUnits);
 
     const newProperty = await prisma.property.create({
       data: {
@@ -92,7 +98,7 @@ export async function POST(request: NextRequest) {
         type: prismaType,
         location: location.trim(),
         contact: contact.trim(),
-        totalUnits: isNaN(parsedTotalUnits) ? 0 : parsedTotalUnits,
+        totalUnits: initialUnitsCount,
         ownerName: ownerName.trim(),
         ownerEmail: ownerEmail ? ownerEmail.trim() : '',
         ownerPhone: ownerPhone ? ownerPhone.trim() : '',
@@ -103,7 +109,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Auto-create a primary unit type for this property so units can be attached right away
-    await prisma.unitType.create({
+    const primaryUnitType = await prisma.unitType.create({
       data: {
         propertyId: newProperty.id,
         propertyName: newProperty.name,
@@ -111,16 +117,51 @@ export async function POST(request: NextRequest) {
         capacity: 2,
         bedConfiguration: '1 King / Queen Bed',
         baseRate: 3500,
-        numberOfUnits: newProperty.totalUnits || 1,
+        numberOfUnits: initialUnitsCount || 1,
         amenities: ['WiFi', 'Air Conditioning', 'En-suite Bathroom'],
         status: 'Active',
+      },
+    });
+
+    // Create the actual unit records if initialUnitsCount > 0
+    if (initialUnitsCount > 0) {
+      const unitsData = Array.from({ length: initialUnitsCount }, (_, i) => ({
+        propertyId: newProperty.id,
+        propertyName: newProperty.name,
+        unitTypeId: primaryUnitType.id,
+        unitTypeName: primaryUnitType.name,
+        number: `${101 + i}`,
+        name: `${primaryUnitType.name} ${101 + i}`,
+        floor: i < 4 ? 'Ground Floor' : '1st Floor',
+        status: 'Available' as const,
+      }));
+      await prisma.unit.createMany({
+        data: unitsData,
+      });
+    }
+
+    const createdProperty = await prisma.property.findUnique({
+      where: { id: newProperty.id },
+      include: {
+        units: true,
+        unitTypes: true,
+        _count: {
+          select: {
+            units: true,
+            reservations: true,
+            leads: true,
+          },
+        },
       },
     });
 
     return NextResponse.json(
       {
         success: true,
-        data: newProperty,
+        data: {
+          ...createdProperty,
+          totalUnits: createdProperty?._count?.units ?? initialUnitsCount,
+        },
       },
       { status: 201 }
     );

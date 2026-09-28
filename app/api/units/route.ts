@@ -119,14 +119,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Increment property totalUnits count
+    // Recalculate and sync property totalUnits count to match actual units in DB
+    const actualUnitCount = await prisma.unit.count({ where: { propertyId } });
     await prisma.property.update({
       where: { id: propertyId },
-      data: { totalUnits: { increment: 1 } },
+      data: { totalUnits: actualUnitCount },
     });
 
     return NextResponse.json(
-      { success: true, data: newUnit },
+      { success: true, data: newUnit, totalUnits: actualUnitCount },
       { status: 201 }
     );
   } catch (error: any) {

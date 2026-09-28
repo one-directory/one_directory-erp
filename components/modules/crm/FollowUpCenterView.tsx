@@ -122,7 +122,7 @@ export function FollowUpCenterView() {
             icon={<Plus className="w-4 h-4" />}
             onClick={() => openGlobalModal('new-followup')}
           >
-            + Schedule Follow-up
+            Schedule Follow-up
           </Button>
         </div>
 

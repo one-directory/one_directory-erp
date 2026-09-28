@@ -43,7 +43,7 @@ export function GuestsView() {
           icon={<Plus className="w-4 h-4" />}
           onClick={() => openGlobalModal('new-guest')}
         >
-          + Register Guest
+          Register Guest
         </Button>
       </div>
 
