@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { ReservationStatus } from '@prisma/client';
 import { toPrismaReservationStatus } from '@/lib/prisma-enums';
 
@@ -9,6 +10,9 @@ interface RouteContext {
 
 // GET /api/reservations/[id]
 export async function GET(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
 
@@ -43,6 +47,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 // PATCH /api/reservations/[id] (Check-in, Check-out, and Status workflows)
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -147,6 +154,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 // DELETE /api/reservations/[id]
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
 

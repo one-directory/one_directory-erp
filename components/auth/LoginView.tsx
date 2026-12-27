@@ -1,18 +1,15 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
-import { UserRole } from '@prisma/client';
-import { useAuth, DEMO_ACCOUNTS } from '@/context/AuthContext';
-import { ROLE_INFO_MAP } from '@/lib/rbac';
-import { Eye, EyeOff, LogIn, Zap, Building2 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { Eye, EyeOff, LogIn, Building2 } from 'lucide-react';
 
 export function LoginView() {
-  const { login, switchDemoRole, loginError, clearLoginError, isLoading } = useAuth();
+  const { login, loginError, clearLoginError, isLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -25,21 +22,6 @@ export function LoginView() {
     [login, email, password]
   );
 
-  const handleDemoSwitch = useCallback(
-    async (role: UserRole) => {
-      setSwitchingRole(role);
-      clearLoginError();
-      const account = DEMO_ACCOUNTS.find((a) => a.role === role);
-      if (account) {
-        setEmail(account.email);
-        setPassword(account.password);
-        await switchDemoRole(role);
-      }
-      setSwitchingRole(null);
-    },
-    [switchDemoRole, clearLoginError]
-  );
-
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950">
@@ -47,8 +29,6 @@ export function LoginView() {
       </div>
     );
   }
-
-  const demoRoles: UserRole[] = ['ADMIN', 'PROPERTY_MANAGER', 'FRONT_DESK', 'OPERATIONS', 'ACCOUNTANT'];
 
   return (
     <div className="min-h-screen flex bg-slate-950 overflow-hidden">
@@ -134,7 +114,7 @@ export function LoginView() {
           </div>
 
           {/* Login form */}
-          <form onSubmit={handleSubmit} className="space-y-4 mb-8">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wide">
                 Email address
@@ -194,43 +174,6 @@ export function LoginView() {
               {isSubmitting ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
-
-          {/* Quick Demo Switcher */}
-          <div className="border-t border-slate-800 pt-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Quick Demo — Try a Role</p>
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {demoRoles.map((role) => {
-                const info = ROLE_INFO_MAP[role];
-                const isSwitching = switchingRole === role;
-                return (
-                  <button
-                    key={role}
-                    id={`demo-role-${role.toLowerCase()}`}
-                    onClick={() => handleDemoSwitch(role)}
-                    disabled={!!switchingRole}
-                    className="flex items-center gap-3 px-3.5 py-2.5 bg-slate-800/50 hover:bg-slate-700/60 border border-slate-700/40 hover:border-slate-600/60 rounded-xl text-left transition-all group disabled:opacity-60 disabled:cursor-wait"
-                  >
-                    {isSwitching ? (
-                      <div className="w-4 h-4 border-2 border-teal-400/30 border-t-teal-400 rounded-full animate-spin shrink-0" />
-                    ) : (
-                      <div className={`w-2 h-2 rounded-full shrink-0 ${info.badgeClass.includes('purple') ? 'bg-purple-400' : info.badgeClass.includes('teal') ? 'bg-teal-400' : info.badgeClass.includes('sky') ? 'bg-sky-400' : info.badgeClass.includes('amber') ? 'bg-amber-400' : 'bg-emerald-400'}`} />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-white group-hover:text-teal-300 transition-colors">{info.label}</p>
-                      <p className="text-[10px] text-slate-500 truncate">{DEMO_ACCOUNTS.find(a => a.role === role)?.email}</p>
-                    </div>
-                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${info.badgeClass} shrink-0`}>
-                      {role === 'PROPERTY_MANAGER' ? 'MANAGER' : role === 'FRONT_DESK' ? 'FRONT DESK' : role}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-[10px] text-slate-600 text-center mt-3">All demo accounts use password: <span className="text-slate-500 font-mono">password123</span></p>
-          </div>
         </div>
       </div>
     </div>

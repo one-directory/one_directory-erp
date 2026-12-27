@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { OTAChannel } from '@/types/erp';
 
 export async function POST(req: NextRequest) {
+  const denied = await denyUnlessSignedIn(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json().catch(() => ({}));
     const propertyId = body.propertyId || 'all';

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { parseICalendar, ParsedICalEvent } from '@/lib/ical-parser';
 import { BookingSource } from '@prisma/client';
 
 export async function POST(req: NextRequest) {
+  const denied = await denyUnlessSignedIn(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { propertyId, unitId, channel, iCalUrl, icsData } = body;

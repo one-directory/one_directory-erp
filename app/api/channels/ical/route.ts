@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
+import { hasCalendarKey } from '@/lib/calendar-link';
 
 function formatICalDate(dateStr: string): string {
   // Converts YYYY-MM-DD to YYYYMMDD
@@ -9,6 +11,12 @@ function formatICalDate(dateStr: string): string {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+    const isSharedLink = hasCalendarKey(searchParams);
+    if (!isSharedLink) {
+      const denied = await denyUnlessSignedIn(req);
+      if (denied) return denied;
+    }
+
     const propertyId = searchParams.get('propertyId');
     const unitId = searchParams.get('unitId');
     const channel = searchParams.get('channel') || 'All';
@@ -46,7 +54,8 @@ export async function GET(req: NextRequest) {
         const start = formatICalDate(r.checkIn);
         const end = formatICalDate(r.checkOut);
         const uid = `res-${r.id}@onedirectory.com`;
-        const summary = `Reserved - ${r.guestName} (#${r.bookingId})`;
+        // Booking sites only need the dates, so a shared link leaves the guest out.
+        const summary = isSharedLink ? 'Reserved' : `Reserved - ${r.guestName} (#${r.bookingId})`;
         const description = `Source: ${r.source}. Synced from One Directory PMS.`;
 
         return `BEGIN:VEVENT\r\nUID:${uid}\r\nDTSTAMP:${nowStamp}\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${end}\r\nSUMMARY:${summary}\r\nDESCRIPTION:${description}\r\nSTATUS:CONFIRMED\r\nTRANSP:OPAQUE\r\nEND:VEVENT`;

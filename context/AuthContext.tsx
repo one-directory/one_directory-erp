@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { UserRole } from '@prisma/client';
+import { SESSION_ENDED_EVENT } from '@/lib/api-client';
 import { ROLE_INFO_MAP, RoleInfo } from '@/lib/rbac';
 
 export interface AuthUser {
@@ -14,15 +15,6 @@ export interface AuthUser {
   avatarUrl?: string | null;
 }
 
-// Demo credentials for quick-switch
-export const DEMO_ACCOUNTS: { role: UserRole; email: string; password: string }[] = [
-  { role: 'ADMIN', email: 'admin@onedirectory.com', password: 'password123' },
-  { role: 'PROPERTY_MANAGER', email: 'manager@onedirectory.com', password: 'password123' },
-  { role: 'FRONT_DESK', email: 'frontdesk@onedirectory.com', password: 'password123' },
-  { role: 'OPERATIONS', email: 'operations@onedirectory.com', password: 'password123' },
-  { role: 'ACCOUNTANT', email: 'accounts@onedirectory.com', password: 'password123' },
-];
-
 interface AuthContextType {
   user: AuthUser | null;
   roleInfo: RoleInfo | null;
@@ -31,7 +23,6 @@ interface AuthContextType {
   loginError: string | null;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
-  switchDemoRole: (role: UserRole) => Promise<void>;
   clearLoginError: () => void;
 }
 
@@ -58,6 +49,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, []);
+
+  // Any API call can find out that the session has ended. Going back to the sign-in screen stops
+  // people from carrying on with changes that are no longer being saved.
+  useEffect(() => {
+    if (!user) return;
+    const handleSessionEnded = () => {
+      setUser(null);
+      setLoginError('Your session has ended, so your last change may not have been saved. Please sign in again.');
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, handleSessionEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, handleSessionEnded);
+  }, [user]);
 
   const login = useCallback(async (email: string, password: string): Promise<boolean> => {
     setLoginError(null);
@@ -91,12 +94,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const switchDemoRole = useCallback(async (role: UserRole) => {
-    const account = DEMO_ACCOUNTS.find((a) => a.role === role);
-    if (!account) return;
-    await login(account.email, account.password);
-  }, [login]);
-
   const clearLoginError = useCallback(() => setLoginError(null), []);
 
   const roleInfo = user ? ROLE_INFO_MAP[user.role] ?? null : null;
@@ -111,7 +108,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginError,
         login,
         logout,
-        switchDemoRole,
         clearLoginError,
       }}
     >

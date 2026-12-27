@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { PropertyType, PropertyStatus } from '@prisma/client';
 import { toPrismaPropertyType, toPrismaPropertyStatus } from '@/lib/prisma-enums';
 
 // GET /api/properties
 export async function GET(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const rawStatus = searchParams.get('status');
@@ -60,6 +64,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/properties
 export async function POST(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const body = await request.json();
 

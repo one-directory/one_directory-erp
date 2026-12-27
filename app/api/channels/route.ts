@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { OTAChannel, ChannelConnection, ChannelSyncStatus } from '@/types/erp';
 
 // Default mock channel connections for the properties
@@ -16,7 +17,6 @@ const defaultChannels: ChannelConnection[] = [
     minStay: 2,
     autoStopSell: true,
     activeListingsCount: 14,
-    iCalExportUrl: '/api/channels/ical?channel=Airbnb&propertyId=prop-1',
     iCalImportUrl: 'https://www.airbnb.com/calendar/ical/984214819.ics?s=d0f9128',
     accountEmail: 'host.heritagehaveli@onedirectory.com',
   },
@@ -33,7 +33,6 @@ const defaultChannels: ChannelConnection[] = [
     minStay: 1,
     autoStopSell: true,
     activeListingsCount: 14,
-    iCalExportUrl: '/api/channels/ical?channel=Booking.com&propertyId=prop-1',
     iCalImportUrl: 'https://admin.booking.com/hotel/hoteladmin/ical.html?t=48192a09',
     accountEmail: 'reservations@heritagehaveli.com',
   },
@@ -50,7 +49,6 @@ const defaultChannels: ChannelConnection[] = [
     minStay: 1,
     autoStopSell: true,
     activeListingsCount: 12,
-    iCalExportUrl: '/api/channels/ical?channel=Agoda&propertyId=prop-1',
     iCalImportUrl: 'https://ycs.agoda.com/api/v2/calendar/feed/ical/7482910.ics',
     accountEmail: 'ycs.partners@heritagehaveli.com',
   },
@@ -67,13 +65,15 @@ const defaultChannels: ChannelConnection[] = [
     minStay: 1,
     autoStopSell: true,
     activeListingsCount: 14,
-    iCalExportUrl: '/api/channels/ical?channel=MakeMyTrip&propertyId=prop-1',
     iCalImportUrl: 'https://ingo.makemytrip.com/extranet/ical/feed/IN-491029.ics',
     accountEmail: 'ingo.heritagehaveli@onedirectory.com',
   },
 ];
 
 export async function GET(req: NextRequest) {
+  const denied = await denyUnlessSignedIn(req);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const propertyId = searchParams.get('propertyId');
@@ -102,6 +102,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await denyUnlessSignedIn(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { channelId, status, rateMarkupPercentage, commissionRate, minStay, autoStopSell } = body;

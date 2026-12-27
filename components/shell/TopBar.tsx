@@ -20,12 +20,9 @@ import {
   CheckCircle2,
   LogOut,
   User,
-  Zap,
 } from 'lucide-react';
 import { useERP, GlobalModalType } from '@/context/ERPContext';
-import { useAuth, DEMO_ACCOUNTS } from '@/context/AuthContext';
-import { ROLE_INFO_MAP } from '@/lib/rbac';
-import { UserRole } from '@prisma/client';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
@@ -45,12 +42,11 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
     markAllNotificationsRead,
   } = useERP();
 
-  const { user, roleInfo, logout, switchDemoRole } = useAuth();
+  const { user, roleInfo, logout } = useAuth();
 
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
 
   const newMenuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -77,13 +73,6 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
   const handleOpenAction = (type: GlobalModalType) => {
     setIsNewMenuOpen(false);
     openGlobalModal(type);
-  };
-
-  const handleDemoSwitch = async (role: UserRole) => {
-    setSwitchingRole(role);
-    setIsUserMenuOpen(false);
-    await switchDemoRole(role);
-    setSwitchingRole(null);
   };
 
   const handleLogout = async () => {
@@ -311,44 +300,6 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
                 {user?.department && (
                   <p className="text-xs text-[#9AAAB6] mt-2 pl-0">{user.department}</p>
                 )}
-              </div>
-
-              {/* Demo Role Switcher */}
-              <div className="px-4 py-3 border-b border-[#E2DDD6]">
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Zap className="w-3 h-3 text-[#7A5C2E]" />
-                  <p className="text-[9px] font-bold text-[#9AAAB6] uppercase tracking-[0.12em]">
-                    Switch Demo Role
-                  </p>
-                </div>
-                <div className="space-y-0.5">
-                  {DEMO_ACCOUNTS.map(({ role }) => {
-                    const info = ROLE_INFO_MAP[role];
-                    const isCurrent = user?.role === role;
-                    const isSwitching = switchingRole === role;
-                    return (
-                      <button
-                        key={role}
-                        onClick={() => !isCurrent && handleDemoSwitch(role)}
-                        disabled={isCurrent || !!switchingRole}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs transition-colors ${isCurrent
-                            ? 'bg-[#EAF0F8] text-[#2E5E8E] cursor-default border-l-2 border-[#2E6E8E]'
-                            : 'text-[#3D4E5C] hover:bg-[#F0EDE6] cursor-pointer disabled:opacity-60 disabled:cursor-wait'
-                          }`}
-                      >
-                        <span className="font-medium">{info.label}</span>
-                        <div className="flex items-center gap-1.5">
-                          {isSwitching && (
-                            <div className="w-3 h-3 border border-[#2E6E8E] border-t-transparent rounded-full animate-spin" />
-                          )}
-                          {isCurrent && !isSwitching && (
-                            <span className="text-[8px] text-[#2E6E8E] font-bold uppercase tracking-wider">Active</span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Sign Out */}

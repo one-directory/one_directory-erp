@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { InvoiceStatus } from '@prisma/client';
 
 // GET /api/invoices
 export async function GET(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const propertyId = searchParams.get('propertyId');
@@ -36,6 +40,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/invoices (Generate invoice from reservation)
 export async function POST(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { reservationId, dueDate, items = [], discount = 0, propertyGstin = '29AABCU9603R1ZM' } = body;

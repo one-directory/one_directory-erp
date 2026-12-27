@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { FollowUpStatus } from '@prisma/client';
 
 interface RouteContext {
@@ -8,6 +9,9 @@ interface RouteContext {
 
 // GET /api/follow-ups/[id]
 export async function GET(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
 
@@ -36,6 +40,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 // PATCH /api/follow-ups/[id] (Complete or Reschedule workflow)
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const body = await request.json();

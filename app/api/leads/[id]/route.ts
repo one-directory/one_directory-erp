@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { LeadStatus } from '@prisma/client';
 
 interface RouteContext {
@@ -24,6 +25,9 @@ const statusMap: Record<string, LeadStatus> = {
 
 // GET /api/leads/[id]
 export async function GET(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
 
@@ -54,6 +58,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 // PATCH /api/leads/[id]
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -96,6 +103,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 // DELETE /api/leads/[id]
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
 

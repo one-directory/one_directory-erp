@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { SettlementStatus } from '@prisma/client';
 
 interface RouteContext {
@@ -8,6 +9,9 @@ interface RouteContext {
 
 // GET /api/owner-settlements/[id]
 export async function GET(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const settlement = await prisma.ownerSettlement.findUnique({
@@ -30,6 +34,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 // PATCH /api/owner-settlements/[id]
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const body = await request.json();

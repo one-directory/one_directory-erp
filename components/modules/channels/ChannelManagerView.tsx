@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { apiFetch } from '@/lib/api-client';
 import { OTAChannel, ChannelConnection, ChannelSyncEventType } from '@/types/erp';
 import {
   Globe,
@@ -116,6 +117,24 @@ export function ChannelManagerView() {
   const [copiedFeedId, setCopiedFeedId] = useState<string | null>(null);
   const [inspectPayload, setInspectPayload] = useState<any | null>(null);
 
+  // The calendar links come from the server, because each one carries its own key
+  const [feedLinks, setFeedLinks] = useState<Partial<Record<OTAChannel, string>> | null>(null);
+  const [feedLinksFailed, setFeedLinksFailed] = useState(false);
+
+  useEffect(() => {
+    if (feedLinks) return;
+    (async () => {
+      try {
+        const res = await apiFetch('/api/channels/ical/links');
+        const json = await res.json();
+        setFeedLinksFailed(!json.success);
+        if (json.success) setFeedLinks(json.data);
+      } catch {
+        setFeedLinksFailed(true);
+      }
+    })();
+  }, [activeTab, feedLinks]);
+
   // ── iCal Import State ──────────────────────────────────────────────────────
   const [importChannel, setImportChannel] = useState<string>('Airbnb');
   const [importPropertyId, setImportPropertyId] = useState<string>('');
@@ -148,8 +167,10 @@ export function ChannelManagerView() {
   // Filter connections by selected property if not 'all'
   const visibleConnections = channelConnections;
 
-  const handleCopyFeed = (channel: OTAChannel, exportUrl: string) => {
-    const fullUrl = `${window.location.origin}${exportUrl}`;
+  const handleCopyFeed = (channel: OTAChannel) => {
+    const feedPath = feedLinks?.[channel];
+    if (!feedPath) return;
+    const fullUrl = `${window.location.origin}${feedPath}`;
     navigator.clipboard.writeText(fullUrl);
     setCopiedFeedId(channel);
     showToast('Feed URL Copied', `${channel} iCal feed copied to clipboard`);
@@ -261,8 +282,9 @@ export function ChannelManagerView() {
                   Synced {conn.lastSyncAt}
                 </span>
                 <button
-                  onClick={() => handleCopyFeed(conn.channel, conn.iCalExportUrl)}
-                  className="text-teal-600 hover:text-teal-700 font-medium flex items-center gap-0.5 cursor-pointer"
+                  disabled={!feedLinks?.[conn.channel]}
+                  onClick={() => handleCopyFeed(conn.channel)}
+                  className="text-teal-600 hover:text-teal-700 font-medium flex items-center gap-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Copy className="w-3 h-3" />
                   <span>iCal</span>
@@ -562,6 +584,7 @@ export function ChannelManagerView() {
                 <h3 className="text-sm font-bold text-slate-900">Export: Live iCal Feeds for OTA Channels</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Paste these RFC 5545 calendar URLs into your Airbnb, Booking.com, Agoda, or InGoMMT extranet to auto-block dates from confirmed reservations.
+                  Anyone who has a link can see your booked dates (not guest names), so give each one only to its booking site.
                 </p>
               </div>
             </div>
@@ -570,7 +593,8 @@ export function ChannelManagerView() {
               {channelConnections.map((conn) => {
                 const info = CHANNEL_LOGOS[conn.channel];
                 const isCopied = copiedFeedId === conn.channel;
-                const exportUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/channels/ical?channel=${encodeURIComponent(conn.channel)}`;
+                const feedPath = feedLinks?.[conn.channel];
+                const exportUrl = feedPath ? `${window.location.origin}${feedPath}` : null;
                 return (
                   <div
                     key={conn.id}
@@ -587,19 +611,15 @@ export function ChannelManagerView() {
                         </span>
                       </div>
                       <p className="text-[11px] text-teal-700 font-mono break-all bg-teal-50/60 px-2 py-1.5 rounded-lg border border-teal-100">
-                        {exportUrl}
+                        {exportUrl ?? (feedLinksFailed ? 'This link could not be loaded. Switch tabs to try again.' : 'Loading link…')}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(exportUrl);
-                          setCopiedFeedId(conn.channel);
-                          showToast('Feed URL Copied', `${conn.channel} iCal feed copied to clipboard`);
-                          setTimeout(() => setCopiedFeedId(null), 3000);
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
+                        disabled={!exportUrl}
+                        onClick={() => handleCopyFeed(conn.channel)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                           isCopied
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                             : 'bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:text-teal-700'
@@ -609,7 +629,7 @@ export function ChannelManagerView() {
                         {isCopied ? 'Copied!' : 'Copy URL'}
                       </button>
                       <a
-                        href={`/api/channels/ical?channel=${encodeURIComponent(conn.channel)}`}
+                        href={feedPath}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-lg border border-teal-200 transition-all"
@@ -715,7 +735,7 @@ export function ChannelManagerView() {
                       setIsImporting(true);
                       setImportResult(null);
                       try {
-                        const res = await fetch('/api/channels/import', {
+                        const res = await apiFetch('/api/channels/import', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({

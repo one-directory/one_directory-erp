@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { apiFetch } from '@/lib/api-client';
 import { StatCard } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -86,8 +87,8 @@ export function DashboardView() {
       try {
         const pid = selectedPropertyId === 'all' ? '' : selectedPropertyId;
         const [kpiRes, revRes] = await Promise.all([
-          fetch(`/api/reports/dashboard${pid ? `?propertyId=${pid}` : ''}`),
-          fetch(`/api/reports/revenue?year=${currentYear}${pid ? `&propertyId=${pid}` : ''}`),
+          apiFetch(`/api/reports/dashboard${pid ? `?propertyId=${pid}` : ''}`),
+          apiFetch(`/api/reports/revenue?year=${currentYear}${pid ? `&propertyId=${pid}` : ''}`),
         ]);
         if (kpiRes.ok) {
           const json = await kpiRes.json();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -7,6 +8,9 @@ interface RouteContext {
 
 // GET /api/reviews/[id]
 export async function GET(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const review = await prisma.review.findUnique({
@@ -29,6 +33,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 // PATCH /api/reviews/[id] - Respond to a review
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const body = await request.json();

@@ -30,6 +30,7 @@ import {
   ERPUser,
   StaffRole,
 } from '@/types/erp';
+import { apiFetch } from '@/lib/api-client';
 import {
   INITIAL_CHANNEL_CONNECTIONS,
   INITIAL_CHANNEL_SYNC_EVENTS,
@@ -254,7 +255,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         // ── 1. Properties + Units ───────────────────────────────────────────
-        const resProp = await fetch('/api/properties?includeUnits=true');
+        const resProp = await apiFetch('/api/properties?includeUnits=true');
         if (resProp.ok) {
           const json = await resProp.json();
           if (json.success && Array.isArray(json.data) && isMounted) {
@@ -326,7 +327,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 2. Reservations ────────────────────────────────────────────────
-        const resBookings = await fetch('/api/reservations');
+        const resBookings = await apiFetch('/api/reservations');
         if (resBookings.ok) {
           const bkgJson = await resBookings.json();
           if (bkgJson.success && Array.isArray(bkgJson.data) && isMounted) {
@@ -364,7 +365,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 3. Guests ──────────────────────────────────────────────────────
-        const resGuests = await fetch('/api/guests');
+        const resGuests = await apiFetch('/api/guests');
         if (resGuests.ok) {
           const gJson = await resGuests.json();
           if (gJson.success && Array.isArray(gJson.data) && isMounted) {
@@ -391,7 +392,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 4. Payments ────────────────────────────────────────────────────
-        const resPayments = await fetch('/api/payments');
+        const resPayments = await apiFetch('/api/payments');
         if (resPayments.ok) {
           const pJson = await resPayments.json();
           if (pJson.success && Array.isArray(pJson.data) && isMounted) {
@@ -421,7 +422,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 5. Housekeeping Tasks ──────────────────────────────────────────
-        const resHk = await fetch('/api/housekeeping');
+        const resHk = await apiFetch('/api/housekeeping');
         if (resHk.ok) {
           const hkJson = await resHk.json();
           if (hkJson.success && Array.isArray(hkJson.data) && isMounted) {
@@ -449,7 +450,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 6. Maintenance Tickets ─────────────────────────────────────────
-        const resMaint = await fetch('/api/maintenance');
+        const resMaint = await apiFetch('/api/maintenance');
         if (resMaint.ok) {
           const mJson = await resMaint.json();
           if (mJson.success && Array.isArray(mJson.data) && isMounted) {
@@ -475,7 +476,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 7. Leads ────────────────────────────────────────────────────────
-        const resLeads = await fetch('/api/leads');
+        const resLeads = await apiFetch('/api/leads');
         if (resLeads.ok) {
           const lJson = await resLeads.json();
           if (lJson.success && Array.isArray(lJson.data) && isMounted) {
@@ -510,7 +511,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 8. Follow-ups ──────────────────────────────────────────────────
-        const resFu = await fetch('/api/follow-ups');
+        const resFu = await apiFetch('/api/follow-ups');
         if (resFu.ok) {
           const fuJson = await resFu.json();
           if (fuJson.success && Array.isArray(fuJson.data) && isMounted) {
@@ -537,7 +538,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 9. Quotations ───────────────────────────────────────────────────
-        const resQuotes = await fetch('/api/quotations');
+        const resQuotes = await apiFetch('/api/quotations');
         if (resQuotes.ok) {
           const qJson = await resQuotes.json();
           if (qJson.success && Array.isArray(qJson.data) && isMounted) {
@@ -570,7 +571,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 10. Expenses ────────────────────────────────────────────────────
-        const resExp = await fetch('/api/expenses');
+        const resExp = await apiFetch('/api/expenses');
         if (resExp.ok) {
           const eJson = await resExp.json();
           if (eJson.success && Array.isArray(eJson.data) && isMounted) {
@@ -591,7 +592,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
 
         // ── 11. Users ───────────────────────────────────────────────────────
-        const resUsers = await fetch('/api/users');
+        const resUsers = await apiFetch('/api/users');
         if (resUsers.ok) {
           const uJson = await resUsers.json();
           if (uJson.success && Array.isArray(uJson.data) && isMounted) {
@@ -808,7 +809,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/follow-ups', {
+        const res = await apiFetch('/api/follow-ups', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -896,7 +897,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/leads', {
+        const res = await apiFetch('/api/leads', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -928,7 +929,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
             );
 
             // Persist the auto-created follow-up
-            const fuRes = await fetch('/api/follow-ups', {
+            const fuRes = await apiFetch('/api/follow-ups', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -969,7 +970,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        await fetch(`/api/leads/${leadId}`, {
+        await apiFetch(`/api/leads/${leadId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status }),
@@ -1019,7 +1020,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/quotations', {
+        const res = await apiFetch('/api/quotations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1149,7 +1150,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           leadId: quote.leadId,
         };
 
-        const res = await fetch('/api/reservations', {
+        const res = await apiFetch('/api/reservations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -1295,7 +1296,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           specialRequests: newRes.specialRequests,
         };
 
-        const res = await fetch('/api/reservations', {
+        const res = await apiFetch('/api/reservations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -1365,13 +1366,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // Async PostgreSQL Sync
     (async () => {
       try {
-        await fetch(`/api/reservations/${reservationId}`, {
+        await apiFetch(`/api/reservations/${reservationId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'check-in' }),
         });
         if (res.unitId) {
-          await fetch(`/api/units/${res.unitId}`, {
+          await apiFetch(`/api/units/${res.unitId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1435,13 +1436,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // Async PostgreSQL Sync
     (async () => {
       try {
-        await fetch(`/api/reservations/${reservationId}`, {
+        await apiFetch(`/api/reservations/${reservationId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'check-out' }),
         });
         if (res.unitId) {
-          await fetch(`/api/units/${res.unitId}`, {
+          await apiFetch(`/api/units/${res.unitId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1482,13 +1483,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // Async PostgreSQL Sync
     (async () => {
       try {
-        await fetch(`/api/reservations/${reservationId}`, {
+        await apiFetch(`/api/reservations/${reservationId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'cancel' }),
         });
         if (res.unitId) {
-          await fetch(`/api/units/${res.unitId}`, {
+          await apiFetch(`/api/units/${res.unitId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1551,7 +1552,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         if (!newPayment.reservationId) return;
-        const res = await fetch('/api/payments', {
+        const res = await apiFetch('/api/payments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1588,7 +1589,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     showToast('Unit status updated', `Room status changed to ${status}`);
 
     // Asynchronously update in backend PostgreSQL
-    fetch(`/api/units/${unitId}`, {
+    apiFetch(`/api/units/${unitId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
@@ -1611,7 +1612,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        await fetch(`/api/housekeeping/${taskId}`, {
+        await apiFetch(`/api/housekeeping/${taskId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: 'Cleaning' }),
@@ -1636,7 +1637,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        await fetch(`/api/housekeeping/${taskId}`, {
+        await apiFetch(`/api/housekeeping/${taskId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: 'Inspection' }),
@@ -1661,7 +1662,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        await fetch(`/api/housekeeping/${taskId}`, {
+        await apiFetch(`/api/housekeeping/${taskId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: 'Completed' }),
@@ -1703,7 +1704,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/housekeeping', {
+        const res = await apiFetch('/api/housekeeping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1769,7 +1770,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/maintenance', {
+        const res = await apiFetch('/api/maintenance', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1814,7 +1815,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        await fetch(`/api/maintenance/${ticketId}`, {
+        await apiFetch(`/api/maintenance/${ticketId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1854,7 +1855,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/expenses', {
+        const res = await apiFetch('/api/expenses', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1904,7 +1905,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const res = await fetch('/api/guests', {
+        const res = await apiFetch('/api/guests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1962,7 +1963,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const triggerGlobalChannelSync = async () => {
     setIsSyncingChannels(true);
     try {
-      const res = await fetch('/api/channels/simulate-sync', {
+      const res = await apiFetch('/api/channels/simulate-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ propertyId: selectedPropertyId }),
@@ -2037,7 +2038,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     let newRes: Reservation;
     try {
-      const res = await fetch('/api/channels/simulate-booking', {
+      const res = await apiFetch('/api/channels/simulate-booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(basePayload),
@@ -2197,13 +2198,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // Async DB sync
     (async () => {
       try {
-        await fetch(`/api/reservations/${res.id}`, {
+        await apiFetch(`/api/reservations/${res.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'cancel' }),
         });
         if (res.unitId) {
-          await fetch(`/api/units/${res.unitId}`, {
+          await apiFetch(`/api/units/${res.unitId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -2318,7 +2319,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     showToast('Property Added', `"${newProperty.name}" with ${initialCount} units has been added to your portfolio.`, 'success');
 
     // Asynchronously persist to backend PostgreSQL
-    fetch('/api/properties', {
+    apiFetch('/api/properties', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2411,7 +2412,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     showToast('Property Removed', `"${target.name}" has been removed.`, 'warning');
 
     // Asynchronously delete from backend PostgreSQL
-    fetch(`/api/properties/${propertyId}`, {
+    apiFetch(`/api/properties/${propertyId}`, {
       method: 'DELETE',
     }).catch((err) => {
       console.warn('Backend sync for property deletion:', err);
@@ -2445,7 +2446,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     showToast('Unit Added', `Unit ${newUnit.number} added successfully.`, 'success');
 
     // Asynchronously persist to backend PostgreSQL
-    fetch('/api/units', {
+    apiFetch('/api/units', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2492,7 +2493,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     showToast('Unit Removed', `Unit ${target.number} has been removed.`, 'warning');
 
     // Asynchronously delete from backend PostgreSQL
-    fetch(`/api/units/${unitId}`, {
+    apiFetch(`/api/units/${unitId}`, {
       method: 'DELETE',
     }).catch((err) => {
       console.warn('Backend sync for unit deletion:', err);
@@ -2502,7 +2503,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const fetchUsers = useCallback(async () => {
     setIsLoadingUsers(true);
     try {
-      const res = await fetch('/api/users');
+      const res = await apiFetch('/api/users');
       if (res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
@@ -2526,7 +2527,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     propertyIds?: string[];
   }): Promise<boolean> => {
     try {
-      const res = await fetch('/api/users', {
+      const res = await apiFetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(userData),
@@ -2550,7 +2551,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     updates: Partial<ERPUser> & { password?: string }
   ): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/users/${id}`, {
+      const res = await apiFetch(`/api/users/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
@@ -2573,7 +2574,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const deleteUser = async (id: string, permanent: boolean = false): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/users/${id}${permanent ? '?permanent=true' : ''}`, {
+      const res = await apiFetch(`/api/users/${id}${permanent ? '?permanent=true' : ''}`, {
         method: 'DELETE',
       });
       const data = await res.json();

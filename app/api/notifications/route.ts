@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 
 // GET /api/notifications
 export async function GET(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const read = searchParams.get('read');
@@ -35,6 +39,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/notifications
 export async function POST(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { title, message, type, link } = body;
@@ -69,6 +76,9 @@ export async function POST(request: NextRequest) {
 
 // PATCH /api/notifications - Mark all as read
 export async function PATCH(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const markAll = searchParams.get('markAll');

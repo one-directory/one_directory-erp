@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { OTAChannel, BookingSource, Reservation } from '@/types/erp';
 
 interface SimulateBookingRequest {
@@ -41,6 +42,9 @@ const CHANNEL_MARKUPS: Record<OTAChannel, number> = {
 };
 
 export async function POST(req: NextRequest) {
+  const denied = await denyUnlessSignedIn(req);
+  if (denied) return denied;
+
   try {
     const body: SimulateBookingRequest = await req.json();
     const {

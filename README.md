@@ -1,5 +1,26 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Setting up
+
+You need Node.js and a PostgreSQL database.
+
+1. Copy `.env.example` to `.env` and fill in both values.
+2. Run `npm install`, then `npx prisma generate`. For a new, empty database, also run `npx prisma db push` to create the tables.
+3. Run `npm run create-admin` to create the first admin account. It asks for an email, a name and a password.
+4. Start the ERP, sign in, and add everyone else under Settings > Users & Roles.
+
+If an admin loses their password, run `npm run create-admin` again with the same email.
+
+### Going live
+
+- Set `DATABASE_URL` and a new `JWT_SECRET` on the server. Without `JWT_SECRET` nobody can sign in.
+- Run `npm run create-admin` with `DATABASE_URL` set to the live database. It prints the database it is about to change.
+- Changing `JWT_SECRET` later signs everyone out and stops the calendar links that booking sites use. Copy the new links from the Channel Manager.
+
+### Adding an API route
+
+`proxy.ts` refuses every `/api` request that isn't signed in, apart from the short list at its top. Start each new handler with `denyUnlessSignedIn` too, which checks the staff list and, if you pass roles, the person's role.
+
 ## Getting Started
 
 First, run the development server:

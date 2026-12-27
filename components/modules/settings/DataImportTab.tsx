@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { apiFetch } from '@/lib/api-client';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import {
@@ -340,7 +341,7 @@ export function DataImportTab() {
     setIsImporting(true);
 
     try {
-      const res = await fetch('/api/import/bulk', {
+      const res = await apiFetch('/api/import/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -378,13 +379,17 @@ export function DataImportTab() {
   };
 
   const handleSeedDemoData = async () => {
-    if (!confirm('This will load a luxury demo portfolio (3 properties, 14 units, guests, bookings, and payments) into PostgreSQL. Continue?')) {
+    if (
+      !confirm(
+        'WARNING: This first deletes ALL properties, units, guests, reservations, and payments, then loads a demo portfolio (3 properties, 14 units, guests, bookings, and payments). This action cannot be undone. Are you sure?'
+      )
+    ) {
       return;
     }
 
     setIsSeeding(true);
     try {
-      const res = await fetch('/api/import/bulk', {
+      const res = await apiFetch('/api/import/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'seed-demo' }),
@@ -416,7 +421,7 @@ export function DataImportTab() {
 
     setIsResetting(true);
     try {
-      const res = await fetch('/api/import/bulk', {
+      const res = await apiFetch('/api/import/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reset-db' }),

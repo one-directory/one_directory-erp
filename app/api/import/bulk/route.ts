@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { toPrismaPropertyType, toPrismaPropertyStatus, toPrismaUnitStatus, toPrismaReservationStatus, toPrismaBookingSource } from '@/lib/prisma-enums';
 
 export async function POST(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request, ['ADMIN']);
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { action, entity, items } = body;

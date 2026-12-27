@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 
 // GET /api/audit-logs
 export async function GET(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const module = searchParams.get('module');
@@ -45,6 +49,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/audit-logs  (internal utility for other routes to call)
 export async function POST(request: NextRequest) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { module, action, user, recordId, details, beforeValue, afterValue } = body;

@@ -1,45 +1,10 @@
-import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
-import { UserRole } from '@prisma/client';
-import { cookies } from 'next/headers';
-import { NextRequest } from 'next/server';
+import type { UserRole } from '@prisma/client';
+import { NextResponse, type NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { readToken, verifyToken, type TokenPayload } from '@/lib/session';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'one-directory-erp-secure-jwt-key-32-chars-minimum-token';
-const key = new TextEncoder().encode(JWT_SECRET);
-export const AUTH_COOKIE_NAME = 'od_auth_token';
-
-export interface TokenPayload {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  department?: string | null;
-  propertyIds: string[];
-  avatarUrl?: string | null;
-}
-
-/**
- * Signs a JWT token with the given user payload
- */
-export async function signToken(payload: TokenPayload): Promise<string> {
-  return new SignJWT({ ...payload })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('7d')
-    .sign(key);
-}
-
-/**
- * Verifies a JWT token and returns the typed payload or null
- */
-export async function verifyToken(token: string): Promise<TokenPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, key);
-    return payload as unknown as TokenPayload;
-  } catch {
-    return null;
-  }
-}
+export { AUTH_COOKIE_NAME, signToken, type TokenPayload } from '@/lib/session';
 
 /**
  * Hashes a plaintext password using bcrypt
@@ -57,63 +22,36 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 /**
- * Extracts and verifies auth token from incoming NextRequest or headers
+ * The signed-in member of staff, or null. The account is read from the database every time, so
+ * deactivating someone or changing their role takes effect at once, not when their cookie expires.
  */
-export async function getSessionUser(req?: NextRequest | Request): Promise<TokenPayload | null> {
-  let token: string | null = null;
+export async function getSessionUser(request: NextRequest): Promise<TokenPayload | null> {
+  const token = readToken(request);
+  const claims = token ? await verifyToken(token) : null;
+  if (!claims) return null;
 
-  if (req) {
-    // 1. Check Authorization header
-    const authHeader = req.headers.get('authorization');
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.substring(7);
-    }
-
-    // 2. Check Cookie header
-    if (!token) {
-      const cookieHeader = req.headers.get('cookie') || '';
-      const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${AUTH_COOKIE_NAME}=([^;]+)`));
-      if (match) {
-        token = decodeURIComponent(match[1]);
-      }
-    }
-  }
-
-  // Fallback to Next.js cookies() API if available
-  if (!token) {
-    try {
-      const cookieStore = await cookies();
-      const cookie = cookieStore.get(AUTH_COOKIE_NAME);
-      if (cookie) {
-        token = cookie.value;
-      }
-    } catch {
-      // cookies() might fail outside Next.js request context
-    }
-  }
-
-  if (!token) return null;
-  return verifyToken(token);
+  return prisma.user.findUnique({
+    where: { id: claims.id, isActive: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      department: true,
+      propertyIds: true,
+      avatarUrl: true,
+    },
+  });
 }
 
 /**
  * Helper to enforce authentication & role check in API routes
  */
 export async function requireAuth(
-  req: NextRequest | Request,
+  request: NextRequest,
   allowedRoles?: UserRole[]
 ): Promise<{ user: TokenPayload } | { error: string; status: number }> {
-  let user = await getSessionUser(req);
-  if (!user && process.env.NODE_ENV !== 'production') {
-    user = {
-      id: 'dev-admin-fallback',
-      email: 'admin@onedirectory.com',
-      name: 'System Admin',
-      role: 'ADMIN',
-      department: 'Executive Management',
-      propertyIds: [],
-    };
-  }
+  const user = await getSessionUser(request);
 
   if (!user) {
     return { error: 'Authentication required. Please sign in.', status: 401 };
@@ -127,4 +65,17 @@ export async function requireAuth(
   }
 
   return { user };
+}
+
+/**
+ * First line of every API route: the response to send back when the caller isn't signed in (or
+ * doesn't have one of the given roles), or null when they may continue
+ */
+export async function denyUnlessSignedIn(
+  request: NextRequest,
+  allowedRoles?: UserRole[]
+): Promise<NextResponse | null> {
+  const result = await requireAuth(request, allowedRoles);
+  if ('user' in result) return null;
+  return NextResponse.json({ success: false, error: result.error }, { status: result.status });
 }

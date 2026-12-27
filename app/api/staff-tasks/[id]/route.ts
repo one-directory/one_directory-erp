@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { denyUnlessSignedIn } from '@/lib/auth';
 import { StaffTaskStatus, Priority } from '@prisma/client';
 
 interface RouteContext {
@@ -8,6 +9,9 @@ interface RouteContext {
 
 // GET /api/staff-tasks/[id]
 export async function GET(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const task = await prisma.staffTask.findUnique({
@@ -31,6 +35,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 // PATCH /api/staff-tasks/[id]
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -65,6 +72,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 // DELETE /api/staff-tasks/[id]
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  const denied = await denyUnlessSignedIn(request);
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     await prisma.staffTask.delete({ where: { id } });

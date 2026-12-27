@@ -485,7 +485,6 @@ export interface ChannelConnection {
   minStay: number;
   autoStopSell: boolean;
   activeListingsCount: number;
-  iCalExportUrl: string;
   iCalImportUrl?: string;
   accountEmail?: string;
 }
