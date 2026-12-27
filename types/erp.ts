@@ -9,6 +9,32 @@ export type PropertyType =
   | 'Hotel'
   | 'Apartments';
 
+export interface CancellationRule {
+  daysBefore: number;
+  refundPercent: number;
+}
+
+export type PhotoCategory =
+  | 'Exterior'
+  | 'Bedrooms'
+  | 'Bathrooms'
+  | 'Pool'
+  | 'Dining'
+  | 'Kitchen'
+  | 'Garden'
+  | 'Surroundings'
+  | 'Facilities';
+
+export interface PropertyPhoto {
+  id: string;
+  unitTypeId: string | null;
+  description: string;
+  credit: string;
+  category: PhotoCategory | null;
+  width: number;
+  height: number;
+}
+
 export interface Property {
   id: string;
   name: string;
@@ -26,6 +52,17 @@ export interface Property {
   ownerPhone: string;
   description: string;
   amenities: string[];
+  address: string;
+  postalCode: string;
+  stateCode: string;
+  latitude: number | null;
+  longitude: number | null;
+  checkInTime: string;
+  checkOutTime: string;
+  houseRules: string;
+  cancellationRules: CancellationRule[];
+  showInApp: boolean;
+  photos: PropertyPhoto[]; // the first one is the cover
 }
 
 export interface UnitType {
@@ -39,6 +76,10 @@ export interface UnitType {
   numberOfUnits: number;
   amenities: string[];
   status: 'Active' | 'Inactive';
+  maxAdults: number | null;
+  maxChildren: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
 }
 
 export type UnitStatus =

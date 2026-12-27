@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { denyUnlessSignedIn } from '@/lib/auth';
-import { PropertyType, PropertyStatus } from '@prisma/client';
+import { firstError, readGivenFields } from '@/lib/fields';
 import { toPrismaPropertyType, toPrismaPropertyStatus } from '@/lib/prisma-enums';
+import { PROPERTY_FIELDS } from '@/lib/property-fields';
+import { propertyDetails, propertyRecord, refuse, saveFailed } from '@/lib/property-record';
+import { rolesThatCan } from '@/lib/rbac';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -70,76 +73,80 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 }
 
-// PATCH /api/properties/[id]
+// PATCH /api/properties/[id] - send only what changes. `removed: false` brings a property back.
 export async function PATCH(request: NextRequest, context: RouteContext) {
-  const denied = await denyUnlessSignedIn(request);
+  const denied = await denyUnlessSignedIn(request, rolesThatCan('manage_properties'));
   if (denied) return denied;
 
   try {
     const { id } = await context.params;
     const body = await request.json();
+    const { data, errors } = readGivenFields(PROPERTY_FIELDS, body);
+    const problem = firstError(errors);
+    if (problem) return refuse(400, problem);
 
-    const updatedProperty = await prisma.property.update({
-      where: { id },
-      data: {
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.type !== undefined ? { type: toPrismaPropertyType(body.type) } : {}),
-        ...(body.location !== undefined ? { location: body.location } : {}),
-        ...(body.contact !== undefined ? { contact: body.contact } : {}),
-        ...(body.totalUnits !== undefined ? { totalUnits: parseInt(String(body.totalUnits), 10) } : {}),
-        ...(body.ownerName !== undefined ? { ownerName: body.ownerName } : {}),
-        ...(body.ownerEmail !== undefined ? { ownerEmail: body.ownerEmail } : {}),
-        ...(body.ownerPhone !== undefined ? { ownerPhone: body.ownerPhone } : {}),
-        ...(body.description !== undefined ? { description: body.description } : {}),
-        ...(body.amenities !== undefined ? { amenities: body.amenities } : {}),
-        ...(body.status !== undefined ? { status: toPrismaPropertyStatus(body.status) } : {}),
-        ...(body.occupancyRate !== undefined ? { occupancyRate: body.occupancyRate } : {}),
-        ...(body.revenueThisMonth !== undefined ? { revenueThisMonth: body.revenueThisMonth } : {}),
-      },
+    const { type, status, mapPin, cancellationRules, ...details } = data;
+
+    const property = await prisma.$transaction(async (tx) => {
+      const { name } = await tx.property.findUniqueOrThrow({ where: { id }, select: { name: true } });
+
+      if (details.name && details.name !== name) {
+        // These lists carry a copy of the name. Quotations, payments, invoices and settlements
+        // have one too, and keep the name they were issued with.
+        const rename = { where: { propertyId: id }, data: { propertyName: details.name } };
+        await tx.unitType.updateMany(rename);
+        await tx.unit.updateMany(rename);
+        await tx.lead.updateMany(rename);
+        await tx.followUp.updateMany(rename);
+        await tx.reservation.updateMany(rename);
+        await tx.housekeepingTask.updateMany(rename);
+        await tx.maintenanceTicket.updateMany(rename);
+        await tx.staffTask.updateMany(rename);
+        await tx.expense.updateMany(rename);
+        await tx.review.updateMany(rename);
+      }
+
+      return tx.property.update({
+        where: { id },
+        data: {
+          ...details,
+          ...mapPin,
+          ...(type ? { type: toPrismaPropertyType(type) } : {}),
+          ...(status ? { status: toPrismaPropertyStatus(status) } : {}),
+          ...(cancellationRules
+            ? { cancellationRules: { deleteMany: {}, create: cancellationRules } }
+            : {}),
+          ...(body.removed === false ? { archivedAt: null } : {}),
+        },
+        include: propertyDetails,
+      });
     });
 
-    return NextResponse.json({
-      success: true,
-      data: updatedProperty,
-    });
-  } catch (error: any) {
-    console.error('Error updating property:', error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to update property',
-        details: error?.message || String(error),
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: true, data: propertyRecord(property) });
+  } catch (error) {
+    return saveFailed(error, 'property');
   }
 }
 
-// DELETE /api/properties/[id]
+// DELETE /api/properties/[id] - takes the property off the lists. Nothing is erased: its bookings,
+// payments and invoices refer to it, and it can be brought back.
 export async function DELETE(request: NextRequest, context: RouteContext) {
-  const denied = await denyUnlessSignedIn(request);
+  const denied = await denyUnlessSignedIn(request, rolesThatCan('manage_properties'));
   if (denied) return denied;
 
   try {
     const { id } = await context.params;
 
-    await prisma.property.delete({
+    await prisma.property.update({
       where: { id },
+      data: { archivedAt: new Date(), showInApp: false },
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Property deleted successfully',
+      message: 'Property removed successfully',
     });
-  } catch (error: any) {
-    console.error('Error deleting property:', error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to delete property',
-        details: error?.message || String(error),
-      },
-      { status: 500 }
-    );
+  } catch (error) {
+    return saveFailed(error, 'property');
   }
 }

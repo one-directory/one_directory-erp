@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const propertyId = searchParams.get('propertyId');
     const propertyFilter = propertyId && propertyId !== 'all' ? { propertyId } : {};
+    const unitFilter = { ...propertyFilter, property: { archivedAt: null } };
 
     // Fetch counts in parallel
     const [
@@ -28,9 +29,9 @@ export async function GET(request: NextRequest) {
       pendingInvoices,
       pendingReviews,
     ] = await Promise.all([
-      prisma.property.count(),
-      prisma.unit.count({ where: propertyFilter }),
-      prisma.unit.count({ where: { ...propertyFilter, status: 'Occupied' } }),
+      prisma.property.count({ where: { archivedAt: null } }),
+      prisma.unit.count({ where: unitFilter }),
+      prisma.unit.count({ where: { ...unitFilter, status: 'Occupied' } }),
       prisma.guest.count(),
       prisma.reservation.count({
         where: { ...propertyFilter, status: { in: ['Confirmed', 'Checked_In'] } },

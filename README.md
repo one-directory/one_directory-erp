@@ -14,8 +14,14 @@ If an admin loses their password, run `npm run create-admin` again with the same
 ### Going live
 
 - Set `DATABASE_URL` and a new `JWT_SECRET` on the server. Without `JWT_SECRET` nobody can sign in.
+- Choose the same region for the server and the database. Every save makes several trips between them, so a long distance makes the ERP slow.
 - Run `npm run create-admin` with `DATABASE_URL` set to the live database. It prints the database it is about to change.
 - Changing `JWT_SECRET` later signs everyone out and stops the calendar links that booking sites use. Copy the new links from the Channel Manager.
+- When an update changes `prisma/schema.prisma`, run `npx prisma db push` with `DATABASE_URL` set to the live database before the new version goes live. It adds what is missing, and stops to ask before anything that would lose data.
+
+### Property photos
+
+Photos are kept in the database, so there is no file storage to set up. The browser makes each one smaller first, to about 0.5 MB, and a property can have up to 40. With more than about a thousand photos, file storage becomes the cheaper place for them: only `app/api/properties/[id]/photos` writes the files and only `app/api/photos/[id]` reads them.
 
 ### Adding an API route
 

@@ -32,6 +32,11 @@ import {
 } from '@/types/erp';
 import { apiFetch } from '@/lib/api-client';
 import {
+  usePropertyActions,
+  type PropertyActions,
+  type PropertyRecord,
+} from '@/context/use-property-actions';
+import {
   INITIAL_CHANNEL_CONNECTIONS,
   INITIAL_CHANNEL_SYNC_EVENTS,
   INITIAL_CHANNEL_RATE_RULES,
@@ -68,7 +73,8 @@ export interface ToastMessage {
   type: 'success' | 'info' | 'warning' | 'error';
 }
 
-interface ERPContextType {
+interface ERPContextType extends PropertyActions {
+  propertiesStatus: 'loading' | 'ready' | 'failed';
   // State
   properties: Property[];
   selectedPropertyId: string;
@@ -184,10 +190,6 @@ interface ERPContextType {
   replyToReview: (reviewId: string, replyText: string) => void;
   markNotificationRead: (notificationId: string) => void;
   markAllNotificationsRead: () => void;
-  addProperty: (data: Partial<Property>) => void;
-  removeProperty: (propertyId: string) => void;
-  addUnit: (data: Partial<Unit> & { propertyId: string; propertyName: string }) => void;
-  removeUnit: (unitId: string) => void;
 }
 
 const ERPContext = createContext<ERPContextType | undefined>(undefined);
@@ -195,6 +197,8 @@ const ERPContext = createContext<ERPContextType | undefined>(undefined);
 export function ERPProvider({ children }: { children: React.ReactNode }) {
   // Primary state — starts empty; hydrated from DB on mount
   const [properties, setProperties] = useState<Property[]>([]);
+  const [propertiesStatus, setPropertiesStatus] =
+    useState<ERPContextType['propertiesStatus']>('loading');
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>('all');
   const [unitTypes, setUnitTypes] = useState<UnitType[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -255,75 +259,17 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         // ── 1. Properties + Units ───────────────────────────────────────────
-        const resProp = await apiFetch('/api/properties?includeUnits=true');
-        if (resProp.ok) {
-          const json = await resProp.json();
-          if (json.success && Array.isArray(json.data) && isMounted) {
-            const dbUnits: Unit[] = [];
-            const dbUnitTypes: UnitType[] = [];
-
-            json.data.forEach((p: any) => {
-              if (Array.isArray(p.unitTypes)) {
-                p.unitTypes.forEach((ut: any) => {
-                  dbUnitTypes.push({
-                    id: ut.id,
-                    propertyId: ut.propertyId,
-                    propertyName: ut.propertyName || p.name,
-                    name: ut.name,
-                    capacity: ut.capacity || 2,
-                    bedConfiguration: ut.bedConfiguration || '1 King / Queen Bed',
-                    baseRate: ut.baseRate || 3500,
-                    numberOfUnits: ut.numberOfUnits || 1,
-                    amenities: ut.amenities || [],
-                    status: ut.status || 'Active',
-                  });
-                });
-              }
-              if (Array.isArray(p.units)) {
-                p.units.forEach((u: any) => {
-                  dbUnits.push({
-                    id: u.id,
-                    propertyId: u.propertyId,
-                    propertyName: u.propertyName || p.name,
-                    unitTypeId: u.unitTypeId || '',
-                    unitTypeName: u.unitTypeName || 'Standard Room',
-                    number: u.number,
-                    name: u.name,
-                    floor: u.floor || 'Ground Floor',
-                    status: u.status,
-                    currentReservationId: u.currentReservationId ?? undefined,
-                    currentGuestName: u.currentGuestName ?? undefined,
-                    currentCheckOut: u.currentCheckOut ?? undefined,
-                  });
-                });
-              }
-            });
-
-            const dbProps: Property[] = json.data.map((p: any) => {
-              const actualUnits = Array.isArray(p.units) ? p.units.length : (p._count?.units ?? p.totalUnits ?? 0);
-              return {
-                id: p.id,
-                name: p.name,
-                type: p.type,
-                location: p.location,
-                contact: p.contact,
-                totalUnits: actualUnits,
-                occupancyRate: p.occupancyRate || 0,
-                todayArrivals: p.todayArrivals || 0,
-                todayDepartures: p.todayDepartures || 0,
-                revenueThisMonth: p.revenueThisMonth || 0,
-                status: p.status,
-                ownerName: p.ownerName,
-                ownerEmail: p.ownerEmail,
-                ownerPhone: p.ownerPhone,
-                description: p.description || '',
-                amenities: p.amenities || [],
-              };
-            });
-            setProperties(dbProps);
-            if (dbUnitTypes.length > 0) setUnitTypes(dbUnitTypes);
-            if (dbUnits.length > 0) setUnits(dbUnits);
+        const resProp = await apiFetch('/api/properties').catch(() => null);
+        const records: PropertyRecord[] | undefined = resProp?.ok
+          ? (await resProp.json()).data
+          : undefined;
+        if (isMounted) {
+          if (records) {
+            setProperties(records);
+            setUnitTypes(records.flatMap((property) => property.unitTypes));
+            setUnits(records.flatMap((property) => property.units));
           }
+          setPropertiesStatus(records ? 'ready' : 'failed');
         }
 
         // ── 2. Reservations ────────────────────────────────────────────────
@@ -1061,8 +1007,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // Find available unit in that property
     const availableUnit =
       units.find((u) => u.propertyId === quote.propertyId && u.status === 'Available') ||
-      units.find((u) => u.propertyId === quote.propertyId) ||
-      units[0];
+      units.find((u) => u.propertyId === quote.propertyId);
     if (!availableUnit) {
       showToast('No unit available', 'Cannot convert — no units found for this property.', 'error');
       return;
@@ -1183,7 +1128,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const addReservation = (data: Partial<Reservation>) => {
     const prop = properties.find((p) => p.id === data.propertyId) || properties[0];
-    const unit = units.find((u) => u.id === data.unitId) || units.find((u) => u.propertyId === prop.id) || units[0];
+    const unit = units.find((u) => u.id === data.unitId) || units.find((u) => u.propertyId === prop?.id);
+    if (!prop || !unit) {
+      showToast('Cannot create booking', 'Please add a property and unit first', 'error');
+      return;
+    }
 
     const total = (data.rate || 10000) - (data.discount || 0) + (data.tax || 1200);
     const paid = data.paid || 0;
@@ -1675,7 +1624,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const addHousekeepingTask = (data: Partial<HousekeepingTask>) => {
     const prop = properties.find((p) => p.id === data.propertyId) || properties[0];
-    const unit = units.find((u) => u.id === data.unitId) || units.find((u) => u.propertyId === prop?.id) || units[0];
+    const unit = units.find((u) => u.id === data.unitId) || units.find((u) => u.propertyId === prop?.id);
     if (!prop || !unit) {
       showToast('Cannot schedule task', 'Please add a property and unit first', 'error');
       return;
@@ -1733,7 +1682,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const addMaintenanceTicket = (data: Partial<MaintenanceTicket>) => {
     const prop = properties.find((p) => p.id === data.propertyId) || properties[0];
-    const unit = units.find((u) => u.id === data.unitId) || units.find((u) => u.propertyId === prop?.id) || units[0];
+    const unit = units.find((u) => u.id === data.unitId) || units.find((u) => u.propertyId === prop?.id);
     if (!prop || !unit) {
       showToast('Cannot log maintenance ticket', 'Please add a property and unit first', 'error');
       return;
@@ -2259,246 +2208,48 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     showToast('Rate Parity Updated', `${channel} markup adjusted to +${markupPercentage}%. Calculated rates updated.`);
   };
 
-  // ── Property & Unit Backend-Integrated CRUD ─────────────────────────────────
-  const addProperty = (data: Partial<Property>) => {
-    const tempId = `prop-${Date.now()}`;
-    const initialCount = Math.max(0, Number(data.totalUnits) || 0);
-    const tempUnitTypeId = `ut-${Date.now()}`;
-
-    const newProperty: Property = {
-      id: tempId,
-      name: data.name || 'New Property',
-      type: data.type || 'Hotel',
-      location: data.location || 'India',
-      contact: data.contact || '',
-      totalUnits: initialCount,
-      occupancyRate: 0,
-      todayArrivals: 0,
-      todayDepartures: 0,
-      revenueThisMonth: 0,
-      status: data.status || 'Active',
-      ownerName: data.ownerName || '',
-      ownerEmail: data.ownerEmail || '',
-      ownerPhone: data.ownerPhone || '',
-      description: data.description || '',
-      amenities: data.amenities || [],
-    };
-
-    const newUnitType: UnitType = {
-      id: tempUnitTypeId,
-      propertyId: tempId,
-      propertyName: newProperty.name,
-      name: 'Standard Room',
-      capacity: 2,
-      bedConfiguration: '1 King / Queen Bed',
-      baseRate: 3500,
-      numberOfUnits: initialCount || 1,
-      amenities: ['WiFi', 'Air Conditioning', 'En-suite Bathroom'],
-      status: 'Active',
-    };
-
-    const initialUnits: Unit[] = Array.from({ length: initialCount }, (_, i) => ({
-      id: `unit-${Date.now()}-${i + 1}`,
-      propertyId: tempId,
-      propertyName: newProperty.name,
-      unitTypeId: tempUnitTypeId,
-      unitTypeName: 'Standard Room',
-      number: `${101 + i}`,
-      name: `Standard Room ${101 + i}`,
-      floor: i < 4 ? 'Ground Floor' : '1st Floor',
-      status: 'Available',
-    }));
-
-    setProperties((prev) => [newProperty, ...prev]);
-    setUnitTypes((prev) => [...prev, newUnitType]);
-    if (initialUnits.length > 0) {
-      setUnits((prev) => [...prev, ...initialUnits]);
-    }
-
-    addAuditLog('CREATE', 'Properties', newProperty.id, `New property "${newProperty.name}" added at ${newProperty.location} with ${initialCount} units.`);
-    showToast('Property Added', `"${newProperty.name}" with ${initialCount} units has been added to your portfolio.`, 'success');
-
-    // Asynchronously persist to backend PostgreSQL
-    apiFetch('/api/properties', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: newProperty.name,
-        type: newProperty.type,
-        location: newProperty.location,
-        contact: newProperty.contact,
-        totalUnits: initialCount,
-        ownerName: newProperty.ownerName,
-        ownerEmail: newProperty.ownerEmail,
-        ownerPhone: newProperty.ownerPhone,
-        description: newProperty.description,
-        amenities: newProperty.amenities,
-        status: newProperty.status,
-      }),
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.data?.id) {
-          const persistedProp = json.data;
-          const realPropId = persistedProp.id;
-
-          // Update temp property with real database record
-          setProperties((prev) =>
-            prev.map((p) =>
-              p.id === tempId
-                ? {
-                    ...p,
-                    id: realPropId,
-                    totalUnits: Array.isArray(persistedProp.units)
-                      ? persistedProp.units.length
-                      : (persistedProp._count?.units ?? p.totalUnits),
-                  }
-                : p
-            )
-          );
-
-          // Update unitTypes
-          if (Array.isArray(persistedProp.unitTypes) && persistedProp.unitTypes.length > 0) {
-            const realUnitType = persistedProp.unitTypes[0];
-            setUnitTypes((prev) =>
-              prev.map((ut) =>
-                ut.propertyId === tempId
-                  ? { ...ut, id: realUnitType.id, propertyId: realPropId }
-                  : ut
-              )
-            );
-          }
-
-          // Update units
-          if (Array.isArray(persistedProp.units) && persistedProp.units.length > 0) {
-            setUnits((prev) => {
-              const otherUnits = prev.filter((u) => u.propertyId !== tempId);
-              const mappedDbUnits: Unit[] = persistedProp.units.map((u: any) => ({
-                id: u.id,
-                propertyId: realPropId,
-                propertyName: u.propertyName || persistedProp.name,
-                unitTypeId: u.unitTypeId || '',
-                unitTypeName: u.unitTypeName || 'Standard Room',
-                number: u.number,
-                name: u.name,
-                floor: u.floor || 'Ground Floor',
-                status: u.status,
-                currentReservationId: u.currentReservationId ?? undefined,
-                currentGuestName: u.currentGuestName ?? undefined,
-                currentCheckOut: u.currentCheckOut ?? undefined,
-              }));
-              return [...otherUnits, ...mappedDbUnits];
-            });
-          } else {
-            // Update propertyId in case no units returned from DB
-            setUnits((prev) =>
-              prev.map((u) => (u.propertyId === tempId ? { ...u, propertyId: realPropId } : u))
-            );
-          }
-        }
-      })
-      .catch((err) => {
-        console.warn('Backend sync for property creation:', err);
-      });
+  // Quotations, payments, invoices and settlements keep the name they were issued with.
+  const renameProperty = (propertyId: string, propertyName: string) => {
+    const rename = <T extends { propertyId: string; propertyName: string }>(list: T[]) =>
+      list.map((item) => (item.propertyId === propertyId ? { ...item, propertyName } : item));
+    setLeads(rename);
+    setFollowUps(rename);
+    setReservations(rename);
+    setHousekeepingTasks(rename);
+    setMaintenanceTickets(rename);
+    setStaffTasks(rename);
+    setExpenses(rename);
+    setReviews(rename);
   };
 
-  const removeProperty = (propertyId: string) => {
-    const target = properties.find((p) => p.id === propertyId);
-    if (!target) return;
-    setProperties((prev) => prev.filter((p) => p.id !== propertyId));
-    setUnits((prev) => prev.filter((u) => u.propertyId !== propertyId));
-    setUnitTypes((prev) => prev.filter((ut) => ut.propertyId !== propertyId));
-    addAuditLog('DELETE', 'Properties', propertyId, `Property "${target.name}" removed from portfolio.`);
-    showToast('Property Removed', `"${target.name}" has been removed.`, 'warning');
+  const renameUnitType = ({ propertyId, name }: UnitType, unitTypeName: string) =>
+    setReservations((list) =>
+      list.map((booking) =>
+        booking.propertyId === propertyId && booking.unitTypeName === name
+          ? { ...booking, unitTypeName }
+          : booking
+      )
+    );
 
-    // Asynchronously delete from backend PostgreSQL
-    apiFetch(`/api/properties/${propertyId}`, {
-      method: 'DELETE',
-    }).catch((err) => {
-      console.warn('Backend sync for property deletion:', err);
-    });
+  const renumberUnit = (unitId: string, unitNumber: string) => {
+    const renumber = <T extends { unitId: string; unitNumber: string }>(list: T[]) =>
+      list.map((item) => (item.unitId === unitId ? { ...item, unitNumber } : item));
+    setReservations(renumber);
+    setHousekeepingTasks(renumber);
+    setMaintenanceTickets(renumber);
   };
 
-  const addUnit = (data: Partial<Unit> & { propertyId: string; propertyName: string }) => {
-    const tempId = `unit-${Date.now()}`;
-    const newUnit: Unit = {
-      id: tempId,
-      propertyId: data.propertyId,
-      propertyName: data.propertyName,
-      unitTypeId: data.unitTypeId || '',
-      unitTypeName: data.unitTypeName || 'Standard Room',
-      number: data.number || `R-${Date.now().toString().slice(-4)}`,
-      name: data.name || 'New Unit',
-      floor: data.floor || 'Ground Floor',
-      status: (data.status as UnitStatus) || 'Available',
-    };
-
-    setUnits((prev) => {
-      const nextUnits = [...prev, newUnit];
-      const propUnitsCount = nextUnits.filter((u) => u.propertyId === data.propertyId).length;
-      setProperties((propPrev) =>
-        propPrev.map((p) => (p.id === data.propertyId ? { ...p, totalUnits: propUnitsCount } : p))
-      );
-      return nextUnits;
-    });
-
-    addAuditLog('CREATE', 'Units', newUnit.id, `Unit "${newUnit.number}" added to ${newUnit.propertyName}.`);
-    showToast('Unit Added', `Unit ${newUnit.number} added successfully.`, 'success');
-
-    // Asynchronously persist to backend PostgreSQL
-    apiFetch('/api/units', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        propertyId: newUnit.propertyId,
-        unitTypeId: newUnit.unitTypeId || undefined,
-        number: newUnit.number,
-        name: newUnit.name,
-        floor: newUnit.floor,
-        status: newUnit.status,
-      }),
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.data?.id) {
-          // Update temp ID with database-persisted cuid
-          setUnits((prev) =>
-            prev.map((u) =>
-              u.id === tempId
-                ? { ...u, id: json.data.id, unitTypeId: json.data.unitTypeId || u.unitTypeId }
-                : u
-            )
-          );
-        }
-      })
-      .catch((err) => {
-        console.warn('Backend sync for unit creation:', err);
-      });
-  };
-
-  const removeUnit = (unitId: string) => {
-    const target = units.find((u) => u.id === unitId);
-    if (!target) return;
-
-    setUnits((prev) => {
-      const nextUnits = prev.filter((u) => u.id !== unitId);
-      const propUnitsCount = nextUnits.filter((u) => u.propertyId === target.propertyId).length;
-      setProperties((propPrev) =>
-        propPrev.map((p) => (p.id === target.propertyId ? { ...p, totalUnits: propUnitsCount } : p))
-      );
-      return nextUnits;
-    });
-
-    addAuditLog('DELETE', 'Units', unitId, `Unit "${target.number}" removed from ${target.propertyName}.`);
-    showToast('Unit Removed', `Unit ${target.number} has been removed.`, 'warning');
-
-    // Asynchronously delete from backend PostgreSQL
-    apiFetch(`/api/units/${unitId}`, {
-      method: 'DELETE',
-    }).catch((err) => {
-      console.warn('Backend sync for unit deletion:', err);
-    });
-  };
+  const propertyActions = usePropertyActions({
+    setProperties,
+    setUnitTypes,
+    setUnits,
+    setSelectedPropertyId,
+    renameProperty,
+    renameUnitType,
+    renumberUnit,
+    showToast,
+    addAuditLog,
+  });
 
   const fetchUsers = useCallback(async () => {
     setIsLoadingUsers(true);
@@ -2606,6 +2357,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     <ERPContext.Provider
       value={{
         properties,
+        propertiesStatus,
         selectedPropertyId,
         unitTypes,
         units,
@@ -2671,10 +2423,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         replyToReview,
         markNotificationRead,
         markAllNotificationsRead,
-        addProperty,
-        removeProperty,
-        addUnit,
-        removeUnit,
+        ...propertyActions,
         users,
         isLoadingUsers,
         fetchUsers,

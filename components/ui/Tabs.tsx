@@ -57,7 +57,7 @@ export function Tabs({
 
   // Underline variant — charcoal active underline, heavy type weight on active
   return (
-    <div className={`border-b border-[#E2DDD6] flex items-center gap-6 overflow-x-auto ${className}`}>
+    <div className={`border-b border-[#E2DDD6] flex items-center gap-6 overflow-x-auto overflow-y-hidden ${className}`}>
       {tabs.map((tab) => {
         const isActive = tab.id === activeTab;
         return (

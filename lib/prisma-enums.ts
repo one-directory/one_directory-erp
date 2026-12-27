@@ -1,5 +1,18 @@
 import { PropertyType, PropertyStatus, UnitStatus, ReservationStatus, BookingSource } from '@prisma/client';
 
+const LABELS: Record<string, string> = {
+  Beach_Resort: 'Beach Resort',
+  Resort_Stay: 'Resort / Stay',
+  Camp_Cottages: 'Camp / Cottages',
+  Riverside_Stay: 'Riverside Stay',
+  Under_Renovation: 'Under Renovation',
+  Seasonal_Pause: 'Seasonal Pause',
+  Out_of_Service: 'Out of Service',
+};
+
+/** The name staff see for a property type, property status or unit status from the database. */
+export const enumLabel = (value: string) => LABELS[value] ?? value;
+
 export function toPrismaPropertyType(type?: string): PropertyType {
   if (!type) return 'Hotel';
   const map: Record<string, PropertyType> = {

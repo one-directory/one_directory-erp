@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { denyUnlessSignedIn } from '@/lib/auth';
+import { firstError } from '@/lib/fields';
+import { readUnitType } from '@/lib/property-fields';
+import { refuse, saveFailed } from '@/lib/property-record';
+import { rolesThatCan } from '@/lib/rbac';
+import { typeNameTaken } from '@/lib/unit-checks';
 
 // GET /api/unit-types
 export async function GET(request: NextRequest) {
@@ -46,70 +51,30 @@ export async function GET(request: NextRequest) {
 
 // POST /api/unit-types
 export async function POST(request: NextRequest) {
-  const denied = await denyUnlessSignedIn(request);
+  const denied = await denyUnlessSignedIn(request, rolesThatCan('manage_properties'));
   if (denied) return denied;
 
   try {
     const body = await request.json();
-    const {
-      propertyId,
-      name,
-      capacity = 2,
-      bedConfiguration = '1 King Bed',
-      baseRate,
-      numberOfUnits = 1,
-      amenities = [],
-      status = 'Active',
-    } = body;
-
-    if (!propertyId || !name || baseRate === undefined) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Missing required fields: propertyId, name, and baseRate are required.',
-        },
-        { status: 400 }
-      );
-    }
+    const { data, errors } = readUnitType(body);
+    const problem = firstError(errors);
+    if (problem) return refuse(400, problem);
 
     const property = await prisma.property.findUnique({
-      where: { id: propertyId },
+      where: { id: String(body.propertyId ?? '') },
+      select: { id: true, name: true },
     });
-
-    if (!property) {
-      return NextResponse.json(
-        { success: false, error: 'Referenced property does not exist.' },
-        { status: 404 }
-      );
+    if (!property) return refuse(404, 'This property no longer exists. Reload the page.');
+    if (await typeNameTaken(property.id, data.name)) {
+      return refuse(409, `${property.name} already has a unit type called ${data.name}.`);
     }
 
-    const newUnitType = await prisma.unitType.create({
-      data: {
-        propertyId,
-        propertyName: property.name,
-        name,
-        capacity: Number(capacity),
-        bedConfiguration,
-        baseRate: Number(baseRate),
-        numberOfUnits: Number(numberOfUnits),
-        amenities,
-        status,
-      },
+    const unitType = await prisma.unitType.create({
+      data: { ...data, propertyId: property.id, propertyName: property.name, numberOfUnits: 0 },
     });
 
-    return NextResponse.json(
-      { success: true, data: newUnitType },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    console.error('Error creating unit type:', error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to create unit type',
-        details: error?.message || String(error),
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: true, data: unitType }, { status: 201 });
+  } catch (error) {
+    return saveFailed(error, 'unit type');
   }
 }

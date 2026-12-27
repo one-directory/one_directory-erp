@@ -411,11 +411,11 @@ export async function POST(request: NextRequest) {
           }
           if (!property && row.propertyName) {
             property = await prisma.property.findFirst({
-              where: { name: { contains: row.propertyName, mode: 'insensitive' } },
+              where: { archivedAt: null, name: { contains: row.propertyName, mode: 'insensitive' } },
             });
           }
           if (!property) {
-            property = await prisma.property.findFirst();
+            property = await prisma.property.findFirst({ where: { archivedAt: null } });
           }
 
           if (!property) {
@@ -548,11 +548,11 @@ export async function POST(request: NextRequest) {
           }
           if (!property && row.propertyName) {
             property = await prisma.property.findFirst({
-              where: { name: { contains: row.propertyName, mode: 'insensitive' } },
+              where: { archivedAt: null, name: { contains: row.propertyName, mode: 'insensitive' } },
             });
           }
           if (!property) {
-            property = await prisma.property.findFirst();
+            property = await prisma.property.findFirst({ where: { archivedAt: null } });
           }
 
           if (!property) {

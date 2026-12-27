@@ -113,7 +113,8 @@ export function GlobalModals() {
     const availableUnits = units.filter(
       (u) => u.propertyId === selectedProp.id && (u.status === 'Available' || u.status === 'Dirty')
     );
-    const chosenUnit = units.find((u) => u.id === resUnitId) || availableUnits[0];
+    const chosenUnit = availableUnits.find((u) => u.id === resUnitId) || availableUnits[0];
+    const needsUnit = resStep >= 5 && !chosenUnit;
 
     const totalCalculated = resRate - resDiscount + resTax;
 
@@ -178,11 +179,11 @@ export function GlobalModals() {
                 Cancel
               </Button>
               {resStep < 8 ? (
-                <Button variant="primary" size="sm" onClick={() => setResStep((s) => s + 1)}>
+                <Button variant="primary" size="sm" disabled={needsUnit} onClick={() => setResStep((s) => s + 1)}>
                   Continue
                 </Button>
               ) : (
-                <Button variant="success" size="sm" onClick={handleConfirmReservation}>
+                <Button variant="success" size="sm" disabled={needsUnit} onClick={handleConfirmReservation}>
                   Confirm Booking
                 </Button>
               )}
@@ -351,7 +352,7 @@ export function GlobalModals() {
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {availableUnits.length === 0 ? (
                 <p className="text-xs text-amber-700 bg-amber-50 p-3 rounded-lg">
-                  No clean units immediately available; you may select from all units below.
+                  No unit is free here. Go back and choose another property, or add units on this property’s page.
                 </p>
               ) : (
                 availableUnits.map((u) => (
@@ -361,7 +362,7 @@ export function GlobalModals() {
                       setResUnitId(u.id);
                     }}
                     className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                      (resUnitId || availableUnits[0]?.id) === u.id
+                      chosenUnit?.id === u.id
                         ? 'border-teal-600 bg-teal-50/60 shadow-xs'
                         : 'border-slate-200 hover:border-slate-300'
                     }`}

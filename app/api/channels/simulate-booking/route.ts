@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
       // 1. Resolve or create Property
       let dbProp = await prisma.property.findUnique({ where: { id: propertyId } });
       if (!dbProp) {
-        dbProp = await prisma.property.findFirst();
+        dbProp = await prisma.property.findFirst({ where: { archivedAt: null } });
         if (!dbProp) {
           dbProp = await prisma.property.create({
             data: {

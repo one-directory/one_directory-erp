@@ -1,19 +1,25 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useERP } from '@/context/ERPContext';
+import type { Property } from '@/types/erp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   Building2,
   MapPin,
   ArrowUpRight,
   Plus,
   Trash2,
-  AlertTriangle,
+  WifiOff,
 } from 'lucide-react';
-import { AddPropertyModal } from './AddPropertyModal';
+import { PropertyFormModal } from './PropertyFormModal';
+import { RemovedPropertiesModal } from './RemovedPropertiesModal';
 import { useAuth } from '@/context/AuthContext';
+import { photoUrl } from '@/lib/photos';
 import { canPerformAction } from '@/lib/rbac';
 
 interface PropertiesListViewProps {
@@ -21,20 +27,19 @@ interface PropertiesListViewProps {
 }
 
 export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps) {
-  const { properties, units, removeProperty } = useERP();
+  const { properties, propertiesStatus, units, reservations, removeProperty } = useERP();
   const { user } = useAuth();
   const canManage = canPerformAction(user?.role, 'manage_properties');
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  const confirmDelete = properties.find((p) => p.id === confirmDeleteId);
-
-  const handleDelete = () => {
-    if (!confirmDeleteId) return;
-    removeProperty(confirmDeleteId);
-    setConfirmDeleteId(null);
-  };
+  const [isAdding, setIsAdding] = useState(false);
+  const [isRemovedOpen, setIsRemovedOpen] = useState(false);
+  const [removing, setRemoving] = useState<Property>();
+  const showCovers = properties.some((p) => p.photos.length > 0);
+  const openBookings = reservations.filter(
+    (booking) =>
+      booking.propertyId === removing?.id &&
+      ['Pending', 'Confirmed', 'Checked In', 'In House'].includes(booking.status)
+  ).length;
 
   return (
     <>
@@ -44,9 +49,11 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-xl sm:text-2xl font-bold text-[#1E2A32] tracking-tight">Hospitality Properties</h1>
-              <Badge variant="success" size="xs">
-                {properties.length} Active Portfolio
-              </Badge>
+              {propertiesStatus === 'ready' && (
+                <Badge variant="success" size="xs">
+                  {properties.length} Active Portfolio
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-[#6B7A87] mt-1">
               Resorts, homestays, luxury villas, and camps managed by One Directory
@@ -57,7 +64,7 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
               id="add-property-btn"
               variant="primary"
               size="sm"
-              onClick={() => setIsAddModalOpen(true)}
+              onClick={() => setIsAdding(true)}
               className="gap-2 shrink-0"
             >
               <Plus className="w-4 h-4" />
@@ -66,8 +73,21 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
           )}
         </div>
 
+        {propertiesStatus === 'loading' && (
+          <p className="text-xs text-[#6B7A87]" role="status">Loading properties…</p>
+        )}
+        {propertiesStatus === 'failed' && (
+          <EmptyState
+            icon={<WifiOff className="w-6 h-6" />}
+            title="Properties could not be loaded"
+            description="They are still saved. Check your internet connection, then reload the page."
+            actionLabel="Reload the page"
+            onAction={() => window.location.reload()}
+          />
+        )}
+
         {/* Empty state */}
-        {properties.length === 0 && (
+        {propertiesStatus === 'ready' && properties.length === 0 && (
           <div className="bg-white border border-dashed border-[#D8D2C8] p-12 flex flex-col items-center justify-center text-center gap-4">
             <div className="w-12 h-12 bg-[#F0EDE6] border border-[#D8D2C8] flex items-center justify-center">
               <Building2 className="w-6 h-6 text-[#6B7A87]" />
@@ -77,7 +97,7 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
               <p className="text-xs text-[#6B7A87] mt-1">Click "Add Property" to register your first hospitality property.</p>
             </div>
             {canManage && (
-              <Button variant="primary" size="sm" onClick={() => setIsAddModalOpen(true)} className="gap-2">
+              <Button variant="primary" size="sm" onClick={() => setIsAdding(true)} className="gap-2">
                 <Plus className="w-4 h-4" />
                 Add Property
               </Button>
@@ -96,12 +116,25 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
               {canManage && (
                 <button
                   id={`delete-property-${p.id}`}
-                  onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(p.id); }}
-                  className="absolute top-3 right-3 z-10 w-7 h-7 flex items-center justify-center bg-white/90 border border-[#E2DDD6] text-[#9AAAB6] hover:bg-[#F5EAEA] hover:text-[#8B3A3A] hover:border-[#DDB8B8] transition-all opacity-0 group-hover:opacity-100 rounded-[2px]"
+                  onClick={(e) => { e.stopPropagation(); setRemoving(p); }}
+                  className="absolute top-3 right-3 z-10 w-7 h-7 flex items-center justify-center bg-white/90 border border-[#E2DDD6] text-[#9AAAB6] hover:bg-[#F5EAEA] hover:text-[#8B3A3A] hover:border-[#DDB8B8] transition-all opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 rounded-[2px]"
                   title="Remove property"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+              )}
+
+              {showCovers && (
+                <div
+                  className="relative aspect-[16/9] bg-[#F0EDE6] flex items-center justify-center text-xs text-[#6B7A87] cursor-pointer"
+                  onClick={() => onSelectProperty(p.id)}
+                >
+                  {p.photos.length > 0 ? (
+                    <Image src={photoUrl(p.photos[0], 'small')} alt="" fill unoptimized className="object-cover" />
+                  ) : (
+                    'No photos yet'
+                  )}
+                </div>
               )}
 
               {/* Card body — clickable to open detail */}
@@ -169,60 +202,36 @@ export function PropertiesListView({ onSelectProperty }: PropertiesListViewProps
             </div>
           ))}
         </div>
+
+        {canManage && (
+          <Button variant="ghost" size="xs" onClick={() => setIsRemovedOpen(true)}>
+            Removed properties
+          </Button>
+        )}
       </div>
 
-      {/* Add Property Modal */}
-      <AddPropertyModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
-
-      {/* Delete Confirmation Dialog */}
-      {confirmDeleteId && confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#1E2A32]/45 backdrop-blur-[1px]" onClick={() => setConfirmDeleteId(null)} />
-          <div className="relative z-10 bg-white border border-[#E2DDD6] shadow-[0_16px_48px_rgba(0,0,0,0.16)] w-full max-w-sm p-6 flex flex-col gap-5 animate-fade-in-up">
-            {/* Icon */}
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#F5EAEA] border border-[#DDB8B8] flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5 text-[#8B3A3A]" />
-              </div>
-              <div>
-                <h3 className="font-bold text-[#1E2A32] text-sm">Remove Property?</h3>
-                <p className="text-xs text-[#6B7A87] mt-0.5">This action cannot be undone.</p>
-              </div>
-            </div>
-
-            {/* Property name */}
-            <div className="bg-[#FAF9F7] border border-[#E2DDD6] px-4 py-3">
-              <p className="text-xs text-[#8B3A3A] font-medium">You are about to remove:</p>
-              <p className="font-bold text-[#1E2A32] text-sm mt-0.5">{confirmDelete.name}</p>
-              <p className="text-xs text-[#6B7A87] mt-0.5 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-[#9AAAB6]" /> {confirmDelete.location}
-              </p>
-            </div>
-
-            <p className="text-xs text-[#6B7A87] leading-relaxed">
-              Removing this property will not delete reservations or guest records associated with it, but it will be removed from your active portfolio list.
+      {isAdding && (
+        <PropertyFormModal onClose={() => setIsAdding(false)} onAdded={onSelectProperty} />
+      )}
+      {isRemovedOpen && <RemovedPropertiesModal onClose={() => setIsRemovedOpen(false)} />}
+      {removing && (
+        <ConfirmModal
+          title={`Remove ${removing.name}?`}
+          confirmLabel="Remove property"
+          onConfirm={() => removeProperty(removing)}
+          onClose={() => setRemoving(undefined)}
+        >
+          <p className="text-xs leading-relaxed">
+            It is taken off your lists. Its bookings, payments and invoices are kept, and you can
+            bring it back from “Removed properties” at the bottom of this page.
+          </p>
+          {openBookings > 0 && (
+            <p className="text-xs leading-relaxed font-semibold text-[#6A4E22]">
+              {openBookings === 1 ? '1 booking is' : `${openBookings} bookings are`} still open here.
+              You would find {openBookings === 1 ? 'it' : 'them'} in All Bookings, but not on the calendar.
             </p>
-
-            <div className="flex gap-2 justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirmDeleteId(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                id={`confirm-delete-${confirmDeleteId}`}
-                variant="danger"
-                size="sm"
-                onClick={handleDelete}
-                icon={<Trash2 className="w-3.5 h-3.5" />}
-              >
-                Yes, Remove
-              </Button>
-            </div>
-          </div>
-        </div>
+          )}
+        </ConfirmModal>
       )}
     </>
   );

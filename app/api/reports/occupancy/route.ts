@@ -13,13 +13,14 @@ export async function GET(request: NextRequest) {
     const propertyId = searchParams.get('propertyId');
     const year = parseInt(searchParams.get('year') || String(new Date().getFullYear()));
     const propertyFilter = propertyId && propertyId !== 'all' ? { propertyId } : {};
+    const unitFilter = { ...propertyFilter, property: { archivedAt: null } };
 
     // Total units
     const [totalUnits, occupiedUnits, cleaningUnits, maintenanceUnits] = await Promise.all([
-      prisma.unit.count({ where: propertyFilter }),
-      prisma.unit.count({ where: { ...propertyFilter, status: 'Occupied' } }),
-      prisma.unit.count({ where: { ...propertyFilter, status: 'Cleaning' } }),
-      prisma.unit.count({ where: { ...propertyFilter, status: { in: ['Maintenance', 'Out_of_Service'] } } }),
+      prisma.unit.count({ where: unitFilter }),
+      prisma.unit.count({ where: { ...unitFilter, status: 'Occupied' } }),
+      prisma.unit.count({ where: { ...unitFilter, status: 'Cleaning' } }),
+      prisma.unit.count({ where: { ...unitFilter, status: { in: ['Maintenance', 'Out_of_Service'] } } }),
     ]);
 
     const vacantUnits = totalUnits - occupiedUnits - cleaningUnits - maintenanceUnits;
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     // Property-level occupancy breakdown
     const properties = await prisma.property.findMany({
       select: { id: true, name: true },
-      ...(propertyId ? { where: { id: propertyId } } : {}),
+      where: { archivedAt: null, ...(propertyId ? { id: propertyId } : {}) },
     });
 
     const propertyOccupancy = await Promise.all(

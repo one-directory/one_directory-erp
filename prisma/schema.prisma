@@ -29,6 +29,18 @@ enum PropertyStatus {
   Seasonal_Pause   @map("Seasonal Pause")
 }
 
+enum PhotoCategory {
+  Exterior
+  Bedrooms
+  Bathrooms
+  Pool
+  Dining
+  Kitchen
+  Garden
+  Surroundings
+  Facilities
+}
+
 enum UnitStatus {
   Available
   Occupied
@@ -256,9 +268,21 @@ model Property {
   ownerPhone       String
   description      String         @db.Text
   amenities        String[]       @default([])
+  address          String         @default("")
+  postalCode       String         @default("")
+  stateCode        String         @default("") // GST state code, such as "29" for Karnataka
+  latitude         Float?
+  longitude        Float?
+  checkInTime      String         @default("13:00") // 24-hour, India time
+  checkOutTime     String         @default("11:00")
+  houseRules       String         @default("") @db.Text // one rule per line
+  showInApp        Boolean        @default(false) // staff want it in the Shore app
+  archivedAt       DateTime? // set when it is removed; its bookings and invoices stay
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
+  cancellationRules  CancellationRule[]
+  photos             PropertyPhoto[]
   unitTypes          UnitType[]
   units              Unit[]
   leads              Lead[]
@@ -277,6 +301,52 @@ model Property {
   @@map("properties")
 }
 
+// "Cancel at least daysBefore days ahead and get refundPercent back." No rules means the terms
+// aren't decided yet; a single rule of 0 days and 0% means no refunds.
+model CancellationRule {
+  id            String @id @default(cuid())
+  propertyId    String
+  daysBefore    Int
+  refundPercent Int
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, daysBefore])
+  @@map("cancellation_rules")
+}
+
+model PropertyPhoto {
+  id          String         @id @default(cuid())
+  propertyId  String
+  unitTypeId  String? // empty when it shows the property as a whole
+  description String         @default("") // read out to guests who can't see the photo
+  credit      String         @default("") // who took it
+  category    PhotoCategory?
+  width       Int
+  height      Int
+  sortOrder   Int            @default(0) // the first one is the cover
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  property Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitType UnitType?          @relation(fields: [unitTypeId], references: [id], onDelete: SetNull)
+  file     PropertyPhotoFile?
+
+  @@index([propertyId])
+  @@map("property_photos")
+}
+
+// The pictures themselves, in a table of their own so that listing photos never loads them.
+model PropertyPhotoFile {
+  photoId String @id
+  full    Bytes
+  small   Bytes
+
+  photo PropertyPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@map("property_photo_files")
+}
+
 model UnitType {
   id               String   @id @default(cuid())
   propertyId       String
@@ -288,11 +358,16 @@ model UnitType {
   numberOfUnits    Int      @default(1)
   amenities        String[] @default([])
   status           String   @default("Active")
+  maxAdults        Int?
+  maxChildren      Int?
+  bedrooms         Int?
+  bathrooms        Int?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   units    Unit[]
+  photos   PropertyPhoto[]
 
   @@map("unit_types")
 }

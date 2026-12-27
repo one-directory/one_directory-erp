@@ -57,6 +57,9 @@ export function Modal({
 
       {/* Modal Container — squared, clean */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={`relative w-full ${maxWidthStyles[maxWidth]} bg-white border border-[#E2DDD6] shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden flex flex-col my-8 max-h-[90vh] z-10 animate-fade-in-up`}
       >
         {/* Header — strong separator */}
@@ -69,6 +72,7 @@ export function Modal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="p-1 text-[#9AAAB6] hover:text-[#3D4E5C] hover:bg-[#F0EDE6] transition-colors rounded-[2px]"
           >
             <X className="w-4 h-4" />

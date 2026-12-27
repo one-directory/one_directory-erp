@@ -4,26 +4,28 @@ import React, { useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { useAuth } from '@/context/AuthContext';
 import { canPerformAction } from '@/lib/rbac';
+import type { Unit } from '@/types/erp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Tabs } from '@/components/ui/Tabs';
-import { AddUnitModal } from './AddUnitModal';
+import { ownUnitName } from '@/lib/property-fields';
+import { shoreListingGaps, type ListingGap } from '@/lib/shore-listing';
+import { PropertyDetailsTab } from './PropertyDetailsTab';
+import { PropertyFormModal } from './PropertyFormModal';
+import { PropertyPhotosTab } from './PropertyPhotosTab';
+import { ShoreListingCard } from './ShoreListingCard';
+import { UnitFormModal } from './UnitFormModal';
+import { UnitTypeCard } from './UnitTypeCard';
+import { UnitTypeFormModal } from './UnitTypeFormModal';
 import {
-  Building2,
-  MapPin,
-  Phone,
-  Mail,
-  User,
   BedDouble,
-  Sparkles,
-  Wrench,
-  Star,
+  Building2,
   ChevronLeft,
-  Calendar,
-  CreditCard,
+  Pencil,
   Plus,
   Trash2,
-  AlertTriangle,
   DoorClosed,
 } from 'lucide-react';
 
@@ -50,10 +52,22 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
   } = useERP();
 
   const [activeTab, setActiveTab] = useState('units');
-  const [isAddUnitOpen, setIsAddUnitOpen] = useState(false);
-  const [confirmDeleteUnitId, setConfirmDeleteUnitId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<'property' | 'new unit type' | 'new unit' | Unit>();
+  const [removingUnit, setRemovingUnit] = useState<Unit>();
 
-  const property = properties.find((p) => p.id === propertyId) || properties[2]; // defaults to Ivory by Shore
+  const property = properties.find((p) => p.id === propertyId);
+  if (!property) {
+    return (
+      <EmptyState
+        icon={<Building2 className="w-6 h-6" />}
+        title="This property is no longer on your list"
+        description="It was removed. You can bring it back from Removed properties, below the property list."
+        actionLabel="Back to all properties"
+        onAction={onBack}
+      />
+    );
+  }
+
   const propUnits = units.filter((u) => u.propertyId === property.id);
   const propUnitTypes = unitTypes.filter((ut) => ut.propertyId === property.id);
   const propReservations = reservations.filter((r) => r.propertyId === property.id);
@@ -65,6 +79,10 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
   const availableUnitsCount = propUnits.filter((u) => u.status === 'Available').length;
   const occupiedUnitsCount = propUnits.filter((u) => u.status === 'Occupied').length;
   const currentOccupancyRate = totalUnitsCount > 0 ? Math.round((occupiedUnitsCount / totalUnitsCount) * 100) : property.occupancyRate;
+
+  const shoreGaps = shoreListingGaps(property, propUnitTypes).length;
+  const fixListing = (gap: ListingGap) =>
+    gap.tab === 'details' ? setEditing('property') : setActiveTab(gap.tab);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -87,20 +105,45 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
               <Badge variant="neutral" size="xs">
                 {property.type}
               </Badge>
-              <Badge variant="success" size="xs">
+              <Badge status={property.status} size="xs">
                 {property.status}
               </Badge>
+              <button type="button" onClick={() => setActiveTab('details')} className="cursor-pointer flex">
+                <Badge variant={shoreGaps ? 'warning' : property.showInApp ? 'success' : 'neutral'} size="xs">
+                  {shoreGaps
+                    ? `Shore needs ${shoreGaps} thing${shoreGaps === 1 ? '' : 's'}`
+                    : property.showInApp
+                      ? 'Ready for Shore'
+                      : 'Not shown in Shore'}
+                </Badge>
+              </button>
             </div>
             <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
               <span>{property.location}</span>
-              <span>•</span>
-              <span>Contact: {property.contact}</span>
+              {property.contact && (
+                <>
+                  <span>•</span>
+                  <span>Contact: {property.contact}</span>
+                </>
+              )}
             </p>
           </div>
 
-          <div className="text-right">
-            <span className="text-xs text-slate-400 block font-medium">Owner</span>
-            <span className="text-sm font-bold text-slate-800">{property.ownerName}</span>
+          <div className="flex items-center gap-5">
+            <div className="md:text-right">
+              <span className="text-xs text-slate-400 block font-medium">Owner</span>
+              <span className="text-sm font-bold text-slate-800">{property.ownerName}</span>
+            </div>
+            {canManage && (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Pencil className="w-3.5 h-3.5" />}
+                onClick={() => setEditing('property')}
+              >
+                Edit property
+              </Button>
+            )}
           </div>
         </div>
 
@@ -137,6 +180,9 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
       <Tabs
         tabs={[
           { id: 'units', label: `Units (${propUnits.length})` },
+          { id: 'unit-types', label: `Unit types (${propUnitTypes.length})` },
+          { id: 'photos', label: `Photos (${property.photos.length})` },
+          { id: 'details', label: 'Details' },
           { id: 'reservations', label: `Bookings (${propReservations.length})` },
           { id: 'housekeeping', label: `Housekeeping (${propHousekeeping.length})` },
           { id: 'maintenance', label: `Maintenance (${propMaintenance.length})` },
@@ -156,11 +202,11 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
                 Interactive room board with instant status modification
               </p>
             </div>
-            {canManage && (
+            {canManage && propUnitTypes.length > 0 && (
               <Button
                 variant="primary"
                 size="xs"
-                onClick={() => setIsAddUnitOpen(true)}
+                onClick={() => setEditing('new unit')}
                 className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white self-start sm:self-auto cursor-pointer"
                 id="btn-add-unit"
               >
@@ -170,7 +216,15 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
             )}
           </div>
 
-          {propUnits.length === 0 ? (
+          {propUnitTypes.length === 0 ? (
+            <EmptyState
+              icon={<BedDouble className="w-6 h-6" />}
+              title="Start with a unit type"
+              description="A unit type sets the price, beds and guests, such as a sea-view cottage for 2. After that you can add its units."
+              actionLabel="Add a unit type"
+              onAction={() => setEditing('new unit type')}
+            />
+          ) : propUnits.length === 0 ? (
             <div className="py-12 text-center border border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50/50">
               <DoorClosed className="w-10 h-10 text-slate-300 mx-auto mb-2" />
               <h4 className="text-sm font-semibold text-slate-700">No units added yet</h4>
@@ -181,7 +235,7 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
                 <Button
                   variant="primary"
                   size="xs"
-                  onClick={() => setIsAddUnitOpen(true)}
+                  onClick={() => setEditing('new unit')}
                   className="mt-4 bg-teal-600 hover:bg-teal-700 text-white inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -196,46 +250,55 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
                   key={unit.id}
                   className="group relative p-4 rounded-xl border border-slate-200 hover:border-slate-300 hover:shadow-xs shadow-2xs space-y-3 bg-white transition-all"
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">{unit.unitTypeName}</h4>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="text-xs font-mono font-bold text-teal-800">{unit.number}</span>
-                        {unit.name && unit.name !== unit.number && (
+                        {ownUnitName(unit) && unit.name !== unit.number && (
                           <span className="text-[11px] text-slate-400 truncate max-w-[120px]">
                             • {unit.name}
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <Badge status={unit.status} size="xs" dot>
+                    <div className="flex items-center shrink-0">
+                      <Badge status={unit.status} size="xs" dot className="mr-1">
                         {unit.status}
                       </Badge>
                       {canManage && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmDeleteUnitId(unit.id);
-                          }}
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors opacity-60 hover:opacity-100 cursor-pointer"
-                          title={`Remove Unit ${unit.number}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(unit)}
+                            className="p-1 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                            title={`Edit unit ${unit.number}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRemovingUnit(unit)}
+                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title={`Remove unit ${unit.number}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-500 space-y-0.5 pt-1 border-t border-slate-100">
-                    <p>Floor / Zone: {unit.floor}</p>
-                    {unit.currentGuestName && (
-                      <p className="font-semibold text-slate-800">
-                        Guest: {unit.currentGuestName} (Out: {unit.currentCheckOut})
-                      </p>
-                    )}
-                  </div>
+                  {(unit.floor || unit.currentGuestName) && (
+                    <div className="text-xs text-slate-500 space-y-0.5 pt-1 border-t border-slate-100">
+                      {unit.floor && <p>Floor / Zone: {unit.floor}</p>}
+                      {unit.currentGuestName && (
+                        <p className="font-semibold text-slate-800">
+                          Guest: {unit.currentGuestName} (Out: {unit.currentCheckOut})
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Status Changer */}
                   <div className="pt-2 flex items-center justify-between border-t border-slate-100">
@@ -262,6 +325,49 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
         </div>
       )}
 
+      {activeTab === 'unit-types' && (
+        <div className="space-y-4">
+          {propUnitTypes.length === 0 ? (
+            <EmptyState
+              icon={<BedDouble className="w-6 h-6" />}
+              title="No unit types yet"
+              description="A unit type sets the price, beds and guests, such as a sea-view cottage for 2."
+              actionLabel="Add a unit type"
+              onAction={() => setEditing('new unit type')}
+            />
+          ) : (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setEditing('new unit type')}
+              >
+                Add a unit type
+              </Button>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                {propUnitTypes.map((unitType) => (
+                  <UnitTypeCard key={unitType.id} unitType={unitType} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Only hidden, so that an upload still shows its progress after a look at another tab */}
+      <div className={activeTab === 'photos' ? '' : 'hidden'}>
+        <PropertyPhotosTab property={property} unitTypes={propUnitTypes} />
+      </div>
+
+      {activeTab === 'details' && (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5 items-start">
+          <div className="lg:order-2">
+            <ShoreListingCard property={property} unitTypes={propUnitTypes} onFix={fixListing} />
+          </div>
+          <PropertyDetailsTab property={property} />
+        </div>
+      )}
 
       {/* TAB 3: RESERVATIONS */}
       {activeTab === 'reservations' && (
@@ -378,78 +484,38 @@ export function PropertyDetailView({ propertyId, onBack }: PropertyDetailViewPro
         </div>
       )}
 
-      {/* Delete Unit Confirmation Dialog */}
-      {confirmDeleteUnitId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-            onClick={() => setConfirmDeleteUnitId(null)}
-          />
-          <div className="relative z-10 w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6 border border-slate-100 space-y-4 animate-in zoom-in-95">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600 shrink-0">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">Remove Unit?</h3>
-                <p className="text-xs text-slate-500 mt-0.5">This action cannot be undone.</p>
-              </div>
-            </div>
-
-            {(() => {
-              const targetUnit = units.find((u) => u.id === confirmDeleteUnitId);
-              return targetUnit ? (
-                <div className="bg-rose-50 border border-rose-100 rounded-xl px-4 py-3">
-                  <p className="text-xs text-rose-600 font-medium">You are about to remove:</p>
-                  <p className="font-bold text-rose-700 text-sm mt-0.5">
-                    Unit {targetUnit.number} ({targetUnit.unitTypeName})
-                  </p>
-                  <p className="text-xs text-rose-500 mt-0.5">
-                    {targetUnit.floor} • Status: {targetUnit.status}
-                  </p>
-                </div>
-              ) : null;
-            })()}
-
-            <p className="text-xs text-slate-500 leading-relaxed">
-              This unit will be removed from your active property inventory. Associated past booking history remains preserved.
-            </p>
-
-            <div className="flex gap-2 justify-end pt-1">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteUnitId(null)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                id="confirm-delete-unit-btn"
-                onClick={() => {
-                  if (confirmDeleteUnitId) {
-                    removeUnit(confirmDeleteUnitId);
-                    setConfirmDeleteUnitId(null);
-                  }
-                }}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-500 text-white hover:bg-rose-600 transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Yes, Remove Unit
-              </button>
-            </div>
-          </div>
-        </div>
+      {removingUnit && (
+        <ConfirmModal
+          title={`Remove unit ${removingUnit.number}?`}
+          confirmLabel="Remove unit"
+          onConfirm={() => removeUnit(removingUnit)}
+          onClose={() => setRemovingUnit(undefined)}
+        >
+          <p className="text-xs leading-relaxed">
+            This can’t be undone. A unit that has bookings can’t be removed: set its status to Out
+            of Service instead.
+          </p>
+        </ConfirmModal>
       )}
-
-      {/* Add Unit Modal */}
-      <AddUnitModal
-        isOpen={isAddUnitOpen}
-        onClose={() => setIsAddUnitOpen(false)}
-        propertyId={property.id}
-        propertyName={property.name}
-        unitTypes={propUnitTypes}
-      />
+      {editing === 'property' && (
+        <PropertyFormModal property={property} onClose={() => setEditing(undefined)} />
+      )}
+      {editing === 'new unit type' && (
+        <UnitTypeFormModal
+          propertyId={property.id}
+          propertyName={property.name}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+      {(editing === 'new unit' || typeof editing === 'object') && (
+        <UnitFormModal
+          propertyId={property.id}
+          propertyName={property.name}
+          unitTypes={propUnitTypes}
+          unit={typeof editing === 'object' ? editing : undefined}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </div>
   );
 }

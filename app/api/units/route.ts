@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { denyUnlessSignedIn } from '@/lib/auth';
 import { UnitStatus } from '@prisma/client';
-import { toPrismaUnitStatus } from '@/lib/prisma-enums';
+import { firstError, readFields } from '@/lib/fields';
+import { enumLabel, toPrismaUnitStatus } from '@/lib/prisma-enums';
+import { UNIT_FIELDS, unitName } from '@/lib/property-fields';
+import { refuse, saveFailed } from '@/lib/property-record';
+import { rolesThatCan } from '@/lib/rbac';
+import { unitNumberTaken } from '@/lib/unit-checks';
 
 // GET /api/units
 export async function GET(request: NextRequest) {
@@ -54,75 +59,32 @@ export async function GET(request: NextRequest) {
 
 // POST /api/units
 export async function POST(request: NextRequest) {
-  const denied = await denyUnlessSignedIn(request);
+  const denied = await denyUnlessSignedIn(request, rolesThatCan('manage_properties'));
   if (denied) return denied;
 
   try {
     const body = await request.json();
-    const {
-      propertyId,
-      number,
-      name,
-      floor = '1st Floor',
-      status = 'Available',
-    } = body;
-    let { unitTypeId } = body;
+    const { data, errors } = readFields(UNIT_FIELDS, body);
+    const problem = firstError(errors);
+    if (problem) return refuse(400, problem);
 
-    if (!propertyId || !number) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Missing required fields: propertyId and number are required.',
-        },
-        { status: 400 }
-      );
+    const propertyId = String(body.propertyId ?? '');
+    const unitType = await prisma.unitType.findFirst({ where: { id: data.unitTypeId, propertyId } });
+    if (!unitType) return refuse(404, 'This unit type no longer exists. Reload the page.');
+    if (await unitNumberTaken(propertyId, data.number)) {
+      return refuse(409, `${unitType.propertyName} already has a unit ${data.number}.`);
     }
-
-    const property = await prisma.property.findUnique({ where: { id: propertyId } });
-    if (!property) {
-      return NextResponse.json(
-        { success: false, error: 'Referenced property not found.' },
-        { status: 404 }
-      );
-    }
-
-    let unitType = unitTypeId
-      ? await prisma.unitType.findUnique({ where: { id: unitTypeId } })
-      : null;
-
-    // Fallback if unitTypeId not provided or not found: fetch existing or create one
-    if (!unitType) {
-      unitType = await prisma.unitType.findFirst({ where: { propertyId } });
-      if (!unitType) {
-        unitType = await prisma.unitType.create({
-          data: {
-            propertyId,
-            propertyName: property.name,
-            name: 'Standard Room',
-            capacity: 2,
-            bedConfiguration: '1 Queen Bed',
-            baseRate: 3500,
-            numberOfUnits: 1,
-            amenities: ['WiFi', 'Air Conditioning'],
-            status: 'Active',
-          },
-        });
-      }
-      unitTypeId = unitType.id;
-    }
-
-    const prismaStatus = toPrismaUnitStatus(status);
 
     const newUnit = await prisma.unit.create({
       data: {
         propertyId,
-        propertyName: property.name,
-        unitTypeId,
+        propertyName: unitType.propertyName,
+        unitTypeId: unitType.id,
         unitTypeName: unitType.name,
-        number: String(number).trim(),
-        name: name ? String(name).trim() : `${unitType.name} ${number}`,
-        floor: String(floor).trim() || '1st Floor',
-        status: prismaStatus,
+        number: data.number,
+        name: data.name || unitName(unitType.name, data.number),
+        floor: data.floor,
+        status: toPrismaUnitStatus(body.status),
       },
     });
 
@@ -134,18 +96,14 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(
-      { success: true, data: newUnit, totalUnits: actualUnitCount },
+      {
+        success: true,
+        data: { ...newUnit, status: enumLabel(newUnit.status) },
+        totalUnits: actualUnitCount,
+      },
       { status: 201 }
     );
-  } catch (error: any) {
-    console.error('Error creating unit:', error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to create unit',
-        details: error?.message || String(error),
-      },
-      { status: 500 }
-    );
+  } catch (error) {
+    return saveFailed(error, 'unit');
   }
 }

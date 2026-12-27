@@ -180,6 +180,12 @@ export const ROLE_ACTION_PERMISSIONS: Record<UserRole, ActionPermission[]> = {
 };
 
 /**
+ * Every role that may do something, for API routes to pass to denyUnlessSignedIn
+ */
+export const rolesThatCan = (action: ActionPermission) =>
+  (Object.keys(ROLE_ACTION_PERMISSIONS) as UserRole[]).filter((role) => canPerformAction(role, action));
+
+/**
  * Checks if a given role has access to a navigation module
  */
 export function hasModuleAccess(role: UserRole | undefined, module: NavigationModule): boolean {
